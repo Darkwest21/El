@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle state) {
+        if (BuildConfig.DEBUG && getIntent().hasExtra("look")) Look.set(this, getIntent().getIntExtra("look", 0));
         Look.apply(this);
         super.onCreate(state);
         look = Look.get(this);
@@ -98,6 +99,7 @@ public class MainActivity extends Activity {
         }
         root.addView(bar);
         setContentView(root);
+        if (BuildConfig.DEBUG) testHooks();
     }
 
     @Override
@@ -107,7 +109,7 @@ public class MainActivity extends Activity {
         refresh();
         scrollToEnd();
         scheduleMidnight();
-        if (!updateChecked) {
+        if (!updateChecked && !BuildConfig.DEBUG) {
             updateChecked = true;
             UpdateFlow.checkQuietly(this);
         }
@@ -145,6 +147,34 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton("Zavřít", null)
                 .show();
+    }
+
+    /** Jen v testovaci (debug) verzi: ukazkova data a prime otevreni obrazovek pro screenshoty. */
+    private void testHooks() {
+        Intent i = getIntent();
+        if (i.hasExtra("demo") && store.load().isEmpty()) {
+            List<Entry> d = new ArrayList<>();
+            long day = 24L * 3600 * 1000, now = System.currentTimeMillis();
+            Calendar c = Calendar.getInstance();
+            c.set(Calendar.HOUR_OF_DAY, 7); c.set(Calendar.MINUTE, 30);
+            long y = c.getTimeInMillis() - day;
+            d.add(new Entry(y, 0, "120 ml"));
+            d.add(new Entry(y + 2 * 3600000L, 1, ""));
+            d.add(new Entry(y + 3 * 3600000L, 0, "140 ml"));
+            d.add(new Entry(y + 5 * 3600000L, 2, "37,1 °C"));
+            d.add(new Entry(y + 6 * 3600000L, 3, "Spala 2 hodiny"));
+            d.add(new Entry(now - 3 * 3600000L, 0, "130 ml"));
+            d.add(new Entry(now - 2 * 3600000L, 0, "110 ml"));
+            d.add(new Entry(now - 3600000L, 1, "hodně"));
+            store.save(d);
+        }
+        String screen = i.getStringExtra("screen");
+        if ("look".equals(screen)) startActivity(new Intent(this, LookActivity.class));
+        else if ("info".equals(screen)) startActivity(new Intent(this, InfoActivity.class));
+        else if ("bug".equals(screen)) startActivity(new Intent(this, InfoActivity.class).putExtra("bug", true));
+        else if ("new".equals(screen)) list.post(() -> write(0, null));
+        else if ("edit".equals(screen)) list.postDelayed(() -> { if (entries != null && !entries.isEmpty()) edit(entries.get(entries.size() - 1)); }, 500);
+        else if ("settings".equals(screen)) list.post(this::settings);
     }
 
     /** Hned po pulnoci znovu sestavi seznam, aby se objevil nadpis noveho dne. */

@@ -58,6 +58,7 @@ public class InfoActivity extends Activity {
         sv.setBackgroundColor(look.bg);
         sv.addView(box);
         setContentView(sv);
+        if (BuildConfig.DEBUG && getIntent().getBooleanExtra("bug", false)) sv.post(this::bugReport);
     }
 
     @Override
