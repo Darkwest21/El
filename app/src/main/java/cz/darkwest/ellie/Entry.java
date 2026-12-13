@@ -2,8 +2,9 @@ package cz.darkwest.ellie;
 
 /** Jeden zaznam: kdy, jaka ikonka a co bylo napsano. */
 public class Entry {
-    public static final String[] ICONS = {"🍼", "💩", "🌡️"}; // lahvicka, hovinko, teplomer
-    public static final String[] NAMES = {"Lahvička", "Hovínko", "Teplota"};
+    // lahvicka, hovinko, teplomer, poznamka (blocek s tuzkou)
+    public static final String[] ICONS = {"🍼", "💩", "🌡️", "📝"};
+    public static final String[] NAMES = {"Lahvička", "Hovínko", "Teplota", "Poznámka"};
 
     public long time;
     public int type;

@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="@android:style/Theme.Material.Light.DarkActionBar">
+    <style name="AppTheme" parent="@android:style/Theme.Material">
+        <item name="android:colorPrimary">#2A2140</item>
+        <item name="android:colorPrimaryDark">#1A1428</item>
+        <item name="android:colorAccent">#B39DDB</item>
+        <item name="android:windowBackground">#121212</item>
+    </style>
+    <style name="AppTheme.Purple" parent="@android:style/Theme.Material">
+        <item name="android:colorPrimary">#3B2A63</item>
+        <item name="android:colorPrimaryDark">#271B45</item>
+        <item name="android:colorAccent">#CBB6F5</item>
+        <item name="android:windowBackground">#1A1326</item>
+    </style>
+    <style name="AppTheme.Light" parent="@android:style/Theme.Material.Light.DarkActionBar">
         <item name="android:colorPrimary">#7E57C2</item>
         <item name="android:colorPrimaryDark">#5E35B1</item>
         <item name="android:colorAccent">#7E57C2</item>

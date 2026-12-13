@@ -16,7 +16,9 @@ import android.widget.Toast;
 public class InfoActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
+        Look.apply(this);
         super.onCreate(state);
+        Look look = Look.get(this);
         if (getActionBar() != null) getActionBar().setDisplayHomeAsUpEnabled(true);
 
         LinearLayout box = new LinearLayout(this);
@@ -35,10 +37,18 @@ public class InfoActivity extends Activity {
         ver.setPadding(0, dp(4), 0, dp(16));
         box.addView(ver);
 
-        Button upd = new Button(this);
-        upd.setText("Zkontrolovat aktualizace");
-        upd.setOnClickListener(v -> UpdateFlow.checkLoud(this));
-        box.addView(upd);
+        TextView newTitle = new TextView(this);
+        newTitle.setText("Co je nového");
+        newTitle.setTextSize(20);
+        newTitle.setPadding(0, dp(8), 0, dp(4));
+        box.addView(newTitle);
+
+        TextView notes = new TextView(this);
+        notes.setText(PatchNotes.TEXT);
+        notes.setTextSize(14);
+        notes.setTextColor(look.text);
+        notes.setLineSpacing(0, 1.15f);
+        box.addView(notes);
 
         TextView bugTitle = new TextView(this);
         bugTitle.setText("Hlášení chyby");
@@ -51,7 +61,8 @@ public class InfoActivity extends Activity {
         rep.setText(report);
         rep.setTextIsSelectable(true);
         rep.setTextSize(13);
-        rep.setBackgroundColor(0xFFF2F2F2);
+        rep.setBackgroundColor(look.card);
+        rep.setTextColor(look.text);
         rep.setPadding(dp(12), dp(12), dp(12), dp(12));
         box.addView(rep);
 
@@ -65,6 +76,7 @@ public class InfoActivity extends Activity {
         box.addView(copy);
 
         ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(look.bg);
         sv.addView(box);
         setContentView(sv);
     }
