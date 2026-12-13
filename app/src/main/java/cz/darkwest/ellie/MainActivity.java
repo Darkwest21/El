@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, 2, 0, "Nastavení").setIcon(android.R.drawable.ic_menu_preferences)
+        menu.add(0, 2, 0, "\u2699\uFE0F")
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         menu.add(0, 1, 1, "O aplikaci").setIcon(android.R.drawable.ic_menu_info_details)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);

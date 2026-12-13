@@ -21,10 +21,10 @@ import android.widget.TextView;
 public class LookActivity extends Activity {
     // hezke barvy pro kazdou cast (pozadi, text, nadpisy dnu, spodni lista)
     static final int[][] PALETTES = {
-            {0xFF121212, 0xFF1A1326, 0xFF0D1B2A, 0xFF10201C, 0xFF2B1B17, 0xFF263238, 0xFFFFFFFF, 0xFFFFF8E7, 0xFFF3EEFB, 0xFFEAF4FB},
-            {0xFFFFFFFF, 0xFFEDEDED, 0xFFF1ECFA, 0xFFFFF3E0, 0xFFE3F2FD, 0xFF111111, 0xFF37474F, 0xFF3E2723, 0xFF311B92},
-            {0xFFB39DDB, 0xFFCBB6F5, 0xFF90CAF9, 0xFF80CBC4, 0xFFA5D6A7, 0xFFFFCC80, 0xFFF48FB1, 0xFFFF8A65, 0xFF5E35B1, 0xFF1565C0},
-            {0xFF1E1E1E, 0xFF241A36, 0xFF1B263B, 0xFF16302B, 0xFF3A2A25, 0xFF37474F, 0xFFF7F3FB, 0xFFFFF3D6, 0xFFE3F2FD, 0xFFFFE0EC},
+            {0xFF121212, 0xFF1A1326, 0xFF0D1B2A, 0xFF10201C, 0xFF2B1B17, 0xFFFFFFFF, 0xFFFFF8E7, 0xFFF3EEFB},
+            {0xFFFFFFFF, 0xFFEDEDED, 0xFFF1ECFA, 0xFFFFF3E0, 0xFFE3F2FD, 0xFF111111, 0xFF37474F, 0xFF311B92},
+            {0xFFB39DDB, 0xFF90CAF9, 0xFF80CBC4, 0xFFA5D6A7, 0xFFFFCC80, 0xFFF48FB1, 0xFF5E35B1, 0xFF1565C0},
+            {0xFF1E1E1E, 0xFF241A36, 0xFF1B263B, 0xFF16302B, 0xFF3A2A25, 0xFFF7F3FB, 0xFFFFF3D6, 0xFFE3F2FD},
     };
 
     @Override
@@ -89,8 +89,8 @@ public class LookActivity extends Activity {
                 dot.setBackground(g);
                 dot.setContentDescription(Look.PARTS[part]);
                 dot.setOnClickListener(v -> pick(fPart, fColor));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
-                lp.setMargins(dp(4), dp(4), dp(6), dp(4));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(34), dp(34));
+                lp.setMargins(dp(3), dp(4), dp(5), dp(4));
                 rowView.addView(dot, lp);
             }
             HorizontalScrollView hs = new HorizontalScrollView(this);
