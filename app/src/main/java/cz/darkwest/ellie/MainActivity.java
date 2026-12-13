@@ -118,7 +118,7 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, 2, 0, "Vzhled").setIcon(android.R.drawable.ic_menu_preferences)
+        menu.add(0, 2, 0, "Nastavení").setIcon(android.R.drawable.ic_menu_preferences)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         menu.add(0, 1, 1, "O aplikaci").setIcon(android.R.drawable.ic_menu_info_details)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
@@ -128,8 +128,20 @@ public class MainActivity extends Activity {
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == 1) { startActivity(new Intent(this, InfoActivity.class)); return true; }
-        if (item.getItemId() == 2) { chooseLook(); return true; }
+        if (item.getItemId() == 2) { settings(); return true; }
         return super.onOptionsItemSelected(item);
+    }
+
+    private void settings() {
+        String[] items = {"Zkontrolovat aktualizace", "Vzhled: " + Look.NAMES[Look.index(this)]};
+        new AlertDialog.Builder(this)
+                .setTitle("Nastavení · verze " + BuildConfig.VERSION_NAME)
+                .setItems(items, (d, which) -> {
+                    if (which == 0) UpdateFlow.checkLoud(this);
+                    else chooseLook();
+                })
+                .setNegativeButton("Zavřít", null)
+                .show();
     }
 
     private void chooseLook() {

@@ -37,10 +37,18 @@ public class InfoActivity extends Activity {
         ver.setPadding(0, dp(4), 0, dp(16));
         box.addView(ver);
 
-        Button upd = new Button(this);
-        upd.setText("Zkontrolovat aktualizace");
-        upd.setOnClickListener(v -> UpdateFlow.checkLoud(this));
-        box.addView(upd);
+        TextView newTitle = new TextView(this);
+        newTitle.setText("Co je nového");
+        newTitle.setTextSize(20);
+        newTitle.setPadding(0, dp(8), 0, dp(4));
+        box.addView(newTitle);
+
+        TextView notes = new TextView(this);
+        notes.setText(PatchNotes.TEXT);
+        notes.setTextSize(14);
+        notes.setTextColor(look.text);
+        notes.setLineSpacing(0, 1.15f);
+        box.addView(notes);
 
         TextView bugTitle = new TextView(this);
         bugTitle.setText("Hlášení chyby");
