@@ -5,7 +5,11 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 3\n"
+            "Verze 4\n"
+            + "• U každého dne součet, kolik ml vypila (🍼 celkem)\n"
+            + "• Ikona s přirozenýma šedomodrýma očima\n"
+            + "\n"
+            + "Verze 3\n"
             + "• Vlastní barvy: ⚙ → Vzhled → Vlastní barvy (pozadí, text, nadpisy dnů, spodní lišta)\n"
             + "\n"
             + "Verze 2\n"

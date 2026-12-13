@@ -324,10 +324,27 @@ public class MainActivity extends Activity {
     private void refresh() {
         entries = store.load();
         rows.clear();
+        // soucet ml z lahvicky za kazdy den
+        java.util.Map<String, Double> ml = new java.util.HashMap<>();
+        for (Entry e : entries) {
+            if (e.type != 0) continue;
+            double v = number(e.text);
+            if (v > 0) {
+                String k = dayKey(e.time);
+                Double prev = ml.get(k);
+                ml.put(k, (prev == null ? 0 : prev) + v);
+            }
+        }
         String lastDay = null;
         for (Entry e : entries) {
             String day = dayKey(e.time);
-            if (!day.equals(lastDay)) { rows.add(dayTitle(e.time)); lastDay = day; }
+            if (!day.equals(lastDay)) {
+                String title = dayTitle(e.time);
+                Double sum = ml.get(day);
+                if (sum != null) title += "   " + Entry.ICONS[0] + " " + formatMl(sum);
+                rows.add(title);
+                lastDay = day;
+            }
             rows.add(e);
         }
         long now = System.currentTimeMillis();
@@ -336,6 +353,20 @@ public class MainActivity extends Activity {
             rows.add(entries.isEmpty() ? "·Klepni dole na ikonku a napiš záznam." : "·Dnes zatím nic.");
         }
         adapter.notifyDataSetChanged();
+    }
+
+    static final java.util.regex.Pattern NUM = java.util.regex.Pattern.compile("(\\d+(?:[.,]\\d+)?)");
+
+    /** Prvni cislo v textu, napr. "120 ml" -> 120. Bez cisla 0. */
+    static double number(String text) {
+        if (text == null) return 0;
+        java.util.regex.Matcher m = NUM.matcher(text);
+        if (!m.find()) return 0;
+        try { return Double.parseDouble(m.group(1).replace(',', '.')); } catch (Exception e) { return 0; }
+    }
+
+    static String formatMl(double v) {
+        return (v == Math.rint(v) ? String.valueOf((long) v) : String.format(CS, "%.1f", v)) + " ml";
     }
 
     private void scrollToEnd() {
