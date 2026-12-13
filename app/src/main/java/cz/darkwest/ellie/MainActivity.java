@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
 
     private Store store;
     private Look look;
+    private long lookStamp;
     private List<Entry> entries;
     private final List<Object> rows = new ArrayList<>(); // String = nadpis dne, Entry = radek
     private Adapter adapter;
@@ -52,6 +53,7 @@ public class MainActivity extends Activity {
         Look.apply(this);
         super.onCreate(state);
         look = Look.get(this);
+        lookStamp = Look.prefs(this).getLong("stamp", 0);
         store = new Store(this);
 
         LinearLayout root = new LinearLayout(this);
@@ -101,6 +103,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (Look.prefs(this).getLong("stamp", 0) != lookStamp) { recreate(); return; }
         refresh();
         scrollToEnd();
         scheduleMidnight();
@@ -138,60 +141,9 @@ public class MainActivity extends Activity {
                 .setTitle("Nastavení · verze " + BuildConfig.VERSION_NAME)
                 .setItems(items, (d, which) -> {
                     if (which == 0) UpdateFlow.checkLoud(this);
-                    else chooseLook();
+                    else startActivity(new Intent(this, LookActivity.class));
                 })
                 .setNegativeButton("Zavřít", null)
-                .show();
-    }
-
-    private void chooseLook() {
-        new AlertDialog.Builder(this)
-                .setTitle("Vzhled")
-                .setSingleChoiceItems(Look.NAMES, Look.index(this), (d, which) -> {
-                    d.dismiss();
-                    if (which == Look.CUSTOM) {
-                        customColors();
-                    } else {
-                        Look.set(this, which);
-                        recreate();
-                    }
-                })
-                .setNegativeButton("Zavřít", null)
-                .show();
-    }
-
-    /** Vlastni barvy: vyber, co zmenit, a pak barvu. Ulozi se tlacitkem Ulozit. */
-    private void customColors() {
-        final int[] colors = new int[Look.PARTS.length];
-        for (int i = 0; i < colors.length; i++) colors[i] = Look.part(this, i);
-        showCustom(colors);
-    }
-
-    private void showCustom(final int[] colors) {
-        String[] items = new String[Look.PARTS.length + 1];
-        for (int i = 0; i < Look.PARTS.length; i++) {
-            items[i] = Look.PARTS[i] + "   " + String.format("#%06X", colors[i] & 0xFFFFFF);
-        }
-        items[Look.PARTS.length] = "Vrátit výchozí";
-        new AlertDialog.Builder(this)
-                .setTitle("Vlastní barvy")
-                .setItems(items, (d, which) -> {
-                    if (which == Look.PARTS.length) {
-                        System.arraycopy(Look.DEFAULTS, 0, colors, 0, colors.length);
-                        showCustom(colors);
-                        return;
-                    }
-                    ColorPicker.show(this, Look.PARTS[which], colors[which], c -> {
-                        colors[which] = c;
-                        showCustom(colors);
-                    });
-                })
-                .setPositiveButton("Uložit", (d, w) -> {
-                    for (int i = 0; i < colors.length; i++) Look.setPart(this, i, colors[i]);
-                    Look.set(this, Look.CUSTOM);
-                    recreate();
-                })
-                .setNegativeButton("Zrušit", null)
                 .show();
     }
 
