@@ -1,18 +1,19 @@
 package cz.darkwest.ellie;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.os.Bundle;
 import android.util.TypedValue;
+import android.view.Menu;
 import android.view.MenuItem;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** Obrazovka „O aplikaci“: verze, aktualizace, hlaseni chyby. */
+/** Obrazovka „O aplikaci“: verze a co je noveho. Hlaseni chyby je nahore pod „!“. */
 public class InfoActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
@@ -29,17 +30,20 @@ public class InfoActivity extends Activity {
         TextView title = new TextView(this);
         title.setText("Ellie");
         title.setTextSize(28);
+        title.setTextColor(look.text);
         box.addView(title);
 
         TextView ver = new TextView(this);
         ver.setText("Verze " + BuildConfig.VERSION_NAME + " (sestavení " + BuildConfig.VERSION_CODE + ")");
         ver.setTextSize(17);
+        ver.setTextColor(look.sub);
         ver.setPadding(0, dp(4), 0, dp(16));
         box.addView(ver);
 
         TextView newTitle = new TextView(this);
         newTitle.setText("Co je nového");
         newTitle.setTextSize(20);
+        newTitle.setTextColor(look.header);
         newTitle.setPadding(0, dp(8), 0, dp(4));
         box.addView(newTitle);
 
@@ -50,31 +54,6 @@ public class InfoActivity extends Activity {
         notes.setLineSpacing(0, 1.15f);
         box.addView(notes);
 
-        TextView bugTitle = new TextView(this);
-        bugTitle.setText("Hlášení chyby");
-        bugTitle.setTextSize(20);
-        bugTitle.setPadding(0, dp(24), 0, dp(4));
-        box.addView(bugTitle);
-
-        final String report = BugReport.build(this);
-        TextView rep = new TextView(this);
-        rep.setText(report);
-        rep.setTextIsSelectable(true);
-        rep.setTextSize(13);
-        rep.setBackgroundColor(look.card);
-        rep.setTextColor(look.text);
-        rep.setPadding(dp(12), dp(12), dp(12), dp(12));
-        box.addView(rep);
-
-        Button copy = new Button(this);
-        copy.setText("Zkopírovat hlášení");
-        copy.setOnClickListener(v -> {
-            ClipboardManager cm = getSystemService(ClipboardManager.class);
-            cm.setPrimaryClip(ClipData.newPlainText("Ellie – hlášení chyby", report));
-            Toast.makeText(this, "Zkopírováno. Vlož ho do zprávy a dopiš, co se stalo.", Toast.LENGTH_LONG).show();
-        });
-        box.addView(copy);
-
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(look.bg);
         sv.addView(box);
@@ -82,9 +61,37 @@ public class InfoActivity extends Activity {
     }
 
     @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        menu.add(0, 1, 0, "!").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        return true;
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) { finish(); return true; }
+        if (item.getItemId() == 1) { bugReport(); return true; }
         return super.onOptionsItemSelected(item);
+    }
+
+    private void bugReport() {
+        final String report = BugReport.build(this);
+        TextView rep = new TextView(this);
+        rep.setText(report);
+        rep.setTextIsSelectable(true);
+        rep.setTextSize(13);
+        rep.setPadding(dp(20), dp(12), dp(20), dp(4));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(rep);
+        new AlertDialog.Builder(this)
+                .setTitle("Hlášení chyby")
+                .setView(sv)
+                .setPositiveButton("Zkopírovat", (d, w) -> {
+                    ClipboardManager cm = getSystemService(ClipboardManager.class);
+                    cm.setPrimaryClip(ClipData.newPlainText("Ellie – hlášení chyby", report));
+                    Toast.makeText(this, "Zkopírováno. Vlož ho do zprávy a dopiš, co se stalo.", Toast.LENGTH_LONG).show();
+                })
+                .setNegativeButton("Zavřít", null)
+                .show();
     }
 
     int dp(int v) {

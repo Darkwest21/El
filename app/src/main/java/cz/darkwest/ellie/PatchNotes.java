@@ -5,7 +5,12 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 4\n"
+            "Verze 5\n"
+            + "• Nová obrazovka Vzhled: barvy se vybírají posuvníky (odstín, sytost, jas) s živým náhledem\n"
+            + "• Po uložení zůstaneš ve Vzhledu, takže jde barvu hned změnit\n"
+            + "• Hlášení chyby je v ⓘ nahoře pod vykřičníkem (!)\n"
+            + "\n"
+            + "Verze 4\n"
             + "• U každého dne součet, kolik ml vypila (🍼 celkem)\n"
             + "• Ikona s přirozenýma šedomodrýma očima\n"
             + "\n"
