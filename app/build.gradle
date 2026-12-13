@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Cislo verze bere z GitHub Actions (cislo behu), lokalne 1.
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'cz.darkwest.ellie'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'cz.darkwest.ellie'
+        minSdk 26
+        targetSdk 34
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
+    }
+
+    // Podpisovy klic NENI v repozitari. Bere se z GitHub secrets (KEYSTORE_B64, KEYSTORE_PASS, KEY_ALIAS),
+    // stejne jako u Grafare a Receptare. Bez klice se release nepodepise.
+    def ks = System.getenv('KEYSTORE_FILE')
+    if (ks) {
+        signingConfigs {
+            rel {
+                storeFile file(ks)
+                storePassword System.getenv('KEYSTORE_PASS')
+                keyAlias System.getenv('KEY_ALIAS') ?: 'ellie'
+                keyPassword System.getenv('KEYSTORE_PASS')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ks) signingConfig signingConfigs.rel
+        }
+    }
+
+    buildFeatures { buildConfig true }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
