@@ -148,11 +148,50 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle("Vzhled")
                 .setSingleChoiceItems(Look.NAMES, Look.index(this), (d, which) -> {
-                    Look.set(this, which);
                     d.dismiss();
-                    recreate();
+                    if (which == Look.CUSTOM) {
+                        customColors();
+                    } else {
+                        Look.set(this, which);
+                        recreate();
+                    }
                 })
                 .setNegativeButton("Zavřít", null)
+                .show();
+    }
+
+    /** Vlastni barvy: vyber, co zmenit, a pak barvu. Ulozi se tlacitkem Ulozit. */
+    private void customColors() {
+        final int[] colors = new int[Look.PARTS.length];
+        for (int i = 0; i < colors.length; i++) colors[i] = Look.part(this, i);
+        showCustom(colors);
+    }
+
+    private void showCustom(final int[] colors) {
+        String[] items = new String[Look.PARTS.length + 1];
+        for (int i = 0; i < Look.PARTS.length; i++) {
+            items[i] = Look.PARTS[i] + "   " + String.format("#%06X", colors[i] & 0xFFFFFF);
+        }
+        items[Look.PARTS.length] = "Vrátit výchozí";
+        new AlertDialog.Builder(this)
+                .setTitle("Vlastní barvy")
+                .setItems(items, (d, which) -> {
+                    if (which == Look.PARTS.length) {
+                        System.arraycopy(Look.DEFAULTS, 0, colors, 0, colors.length);
+                        showCustom(colors);
+                        return;
+                    }
+                    ColorPicker.show(this, Look.PARTS[which], colors[which], c -> {
+                        colors[which] = c;
+                        showCustom(colors);
+                    });
+                })
+                .setPositiveButton("Uložit", (d, w) -> {
+                    for (int i = 0; i < colors.length; i++) Look.setPart(this, i, colors[i]);
+                    Look.set(this, Look.CUSTOM);
+                    recreate();
+                })
+                .setNegativeButton("Zrušit", null)
                 .show();
     }
 

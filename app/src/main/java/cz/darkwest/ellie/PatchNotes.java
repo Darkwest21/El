@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 2\n"
+            "Verze 3\n"
+            + "• Vlastní barvy: ⚙ → Vzhled → Vlastní barvy (pozadí, text, nadpisy dnů, spodní lišta)\n"
+            + "\n"
+            + "Verze 2\n"
             + "• Nová ikona s modrýma očima\n"
             + "• Tmavý vzhled jako výchozí, v ⚙ jde přepnout (Tmavý, Tmavě fialový, Světlý)\n"
             + "• Kontrola aktualizací je v ⚙\n"
