@@ -325,25 +325,53 @@ public class MainActivity extends Activity {
     private void write(int type, Entry unused) {
         final EditText input = textField(type, "");
         final int[] kind = {type};
-        View content;
-        if (type != Entry.MILK) content = pad(input);
-        else {
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
-            box.setPadding(dp(20), dp(8), dp(20), 0);
-            box.addView(kindRow(kind, input));
-            box.addView(input);
-            content = box;
-        }
+        // cas: predvyplneny ted, jde hned zmenit klepnutim
+        final long[] picked = {-1};
+        final TextView clock = new TextView(this);
+        clock.setTextSize(16 * big);
+        clock.setTextColor(look.text);
+        clock.setGravity(Gravity.CENTER_VERTICAL);
+        clock.setPadding(dp(14), dp(8), dp(14), dp(8));
+        android.graphics.drawable.GradientDrawable cg = new android.graphics.drawable.GradientDrawable();
+        cg.setCornerRadius(dp(18));
+        cg.setStroke(dp(1), look.sub);
+        clock.setBackground(cg);
+        clock.setContentDescription("Změnit čas");
+        final Runnable showClock = () -> clock.setText("🕐  " + time(picked[0] < 0 ? System.currentTimeMillis() : picked[0])
+                + (picked[0] >= 0 && !dayKey(picked[0]).equals(dayKey(System.currentTimeMillis())) ? "  (včera)" : "") + "   ✎");
+        showClock.run();
+        clock.setOnClickListener(v -> {
+            Calendar c = Calendar.getInstance();
+            if (picked[0] >= 0) c.setTimeInMillis(picked[0]);
+            new TimePickerDialog(this, (tp, h, min) -> {
+                Calendar n = Calendar.getInstance();
+                n.set(Calendar.HOUR_OF_DAY, h);
+                n.set(Calendar.MINUTE, min);
+                n.set(Calendar.SECOND, 0);
+                n.set(Calendar.MILLISECOND, 0);
+                if (n.getTimeInMillis() > System.currentTimeMillis() + 60000) n.add(Calendar.DAY_OF_YEAR, -1); // budouci cas = vcera
+                picked[0] = n.getTimeInMillis();
+                showClock.run();
+            }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show();
+        });
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        if (type == Entry.MILK) box.addView(kindRow(kind, input));
+        box.addView(input);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.setMargins(0, dp(8), 0, 0);
+        box.addView(clock, clp);
         final AlertDialog d = new AlertDialog.Builder(this)
                 .setTitle(Entry.ICONS[type] + "  " + Entry.NAMES[type])
-                .setView(content)
-                .setPositiveButton("Uložit", (dlg, w) -> add(kind[0], input.getText().toString()))
+                .setView(box)
+                .setPositiveButton("Uložit", (dlg, w) -> add(kind[0], input.getText().toString(), picked[0]))
                 .setNegativeButton("Zrušit", null)
                 .create();
         input.setOnEditorActionListener((v, actionId, ev) -> {
             if (actionId == EditorInfo.IME_ACTION_DONE) {
-                add(kind[0], input.getText().toString());
+                add(kind[0], input.getText().toString(), picked[0]);
                 d.dismiss();
                 return true;
             }
@@ -392,8 +420,10 @@ public class MainActivity extends Activity {
         return row;
     }
 
-    private void add(int type, String text) {
-        entries.add(new Entry(System.currentTimeMillis(), type, text.trim()));
+    private void add(int type, String text, long at) {
+        long now = System.currentTimeMillis();
+        entries.add(new Entry(at < 0 ? now : at + now % 60000, type, text.trim())); // sekundy z "ted" drzi poradi
+        java.util.Collections.sort(entries, (a, b) -> Long.compare(a.time, b.time));
         store.save(entries);
         refresh();
         scrollToEnd();
