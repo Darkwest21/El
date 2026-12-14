@@ -5,7 +5,12 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 6\n"
+            "Verze 7\n"
+            + "• Zápisy se ukládají okamžitě a bezpečně, po aktualizaci vždy zůstanou\n"
+            + "• Automatická záloha zápisů do Stažené soubory → Ellie (zůstane i po odinstalování)\n"
+            + "• ⚙ → Obnovit zápisy ze zálohy\n"
+            + "\n"
+            + "Verze 6\n"
             + "• Jednodušší Vzhled: motivy a barevná kolečka, klepnutím se barva hned použije\n"
             + "\n"
             + "Verze 5\n"

@@ -2,37 +2,113 @@ package cz.darkwest.ellie;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.AtomicFile;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Ulozeni zaznamu v telefonu (jednoduchy JSON). */
+/**
+ * Ulozeni zaznamu v telefonu. Aby se zapisy nikdy neztratily:
+ * - zapis je okamzity a atomicky (soubor se nikdy nezapise napul, ani kdyz aktualizace aplikaci ukonci),
+ * - drzi se i predchozi kopie, kdyby hlavni soubor byl poskozeny,
+ * - kdyz se data nepodari nacist, nic se neprepise prazdnym seznamem,
+ * - starsi verze ukladaly do SharedPreferences: ty se jednou prevezmou a nemazou se,
+ * - po kazde zmene se udela zaloha do Stazenych (Download/Ellie), ta prezije i odinstalovani.
+ */
 public class Store {
-    private final SharedPreferences prefs;
+    private final Context ctx;
+    private final AtomicFile file, prev;
+    private static boolean loadFailed = false;
 
     public Store(Context context) {
-        prefs = context.getSharedPreferences("entries", Context.MODE_PRIVATE);
+        ctx = context.getApplicationContext();
+        file = new AtomicFile(new File(ctx.getFilesDir(), "entries.json"));
+        prev = new AtomicFile(new File(ctx.getFilesDir(), "entries.prev.json"));
     }
 
     public List<Entry> load() {
-        List<Entry> list = new ArrayList<>();
-        try {
-            JSONArray arr = new JSONArray(prefs.getString("list", "[]"));
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.getJSONObject(i);
-                list.add(new Entry(o.getLong("t"), o.getInt("k"), o.optString("x", "")));
-            }
-        } catch (Exception ignored) {
+        List<Entry> list = null;
+        if (file.getBaseFile().exists()) list = read(file);
+        if (list == null && prev.getBaseFile().exists()) list = read(prev);
+        if (list == null) {
+            // starsi verze (1.0.x do verze 6): SharedPreferences
+            SharedPreferences old = ctx.getSharedPreferences("entries", Context.MODE_PRIVATE);
+            String s = old.getString("list", null);
+            if (s != null) list = parse(s);
+            if (list != null && !list.isEmpty()) write(file, toJson(list));
+        }
+        if (list == null) {
+            boolean anything = file.getBaseFile().exists() || prev.getBaseFile().exists();
+            loadFailed = anything; // soubor existuje, ale nejde precist -> radeji nic neprepisovat
+            list = new ArrayList<>();
+        } else {
+            loadFailed = false;
         }
         Collections.sort(list, (a, b) -> Long.compare(a.time, b.time));
         return list;
     }
 
     public void save(List<Entry> list) {
+        if (loadFailed && list.isEmpty()) return; // pojistka proti prepsani nectiteho souboru
+        String json = toJson(list);
+        // predchozi verze jako zaloha
+        if (file.getBaseFile().exists()) {
+            try {
+                byte[] cur = file.readFully();
+                write(prev, new String(cur, StandardCharsets.UTF_8));
+            } catch (Exception ignored) { }
+        }
+        write(file, json);
+        loadFailed = false;
+        Backup.saveAsync(ctx, json);
+    }
+
+    /** Prida zaznamy ze zalohy (bez duplicit). Vrati pocet pridanych. */
+    public int merge(String json) {
+        List<Entry> in = parse(json);
+        if (in == null) return -1;
+        List<Entry> cur = load();
+        int added = 0;
+        outer:
+        for (Entry e : in) {
+            for (Entry c : cur) if (c.time == e.time && c.type == e.type) continue outer;
+            cur.add(e);
+            added++;
+        }
+        if (added > 0) save(cur);
+        return added;
+    }
+
+    private static List<Entry> read(AtomicFile f) {
+        try {
+            return parse(new String(f.readFully(), StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    static List<Entry> parse(String s) {
+        try {
+            JSONArray arr = new JSONArray(s);
+            List<Entry> list = new ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                list.add(new Entry(o.getLong("t"), o.getInt("k"), o.optString("x", "")));
+            }
+            return list;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    static String toJson(List<Entry> list) {
         JSONArray arr = new JSONArray();
         try {
             for (Entry e : list) {
@@ -42,8 +118,18 @@ public class Store {
                 o.put("x", e.text);
                 arr.put(o);
             }
-        } catch (Exception ignored) {
+        } catch (Exception ignored) { }
+        return arr.toString();
+    }
+
+    private static void write(AtomicFile f, String s) {
+        FileOutputStream out = null;
+        try {
+            out = f.startWrite();
+            out.write(s.getBytes(StandardCharsets.UTF_8));
+            f.finishWrite(out); // fsync + prejmenovani = atomicky zapis
+        } catch (Exception e) {
+            if (out != null) f.failWrite(out);
         }
-        prefs.edit().putString("list", arr.toString()).apply();
     }
 }
