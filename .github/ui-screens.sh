@@ -25,6 +25,7 @@ start --ei look 1; shot 08_hlavni_fialovy
 start --ei look 0 --es screen info; shot 09_info
 start --ei look 0 --es screen bug; shot 10_hlaseni_chyby
 start --ei look 0 --es screen temp; shot 11_graf_teploty
+tapt "Předchozí"; sleep 1; shot 11b_graf_teploty_minuly_tyden
 start --ei look 0 --es screen icons; shot 12_vyber_ikonek
 # presunout posledni radek nahoru dlouhym tazenim
 adb shell input draganddrop 540 1500 540 500 1500 || adb shell input swipe 540 1500 540 500 2500
@@ -78,6 +79,7 @@ if [ -n "$TL" ]; then set -- $TL; adb shell input swipe $(( $2 - 40 )) $3 $(( $1
 sleep 1; shot 20b_posuvnik_zari
 start --ei look 0 --es screen temp; shot 21_graf_teploty_po_importu
 tapt "Měsíc"; sleep 1; tapt "Předchozí"; sleep 1; shot 22_teplota_minuly_mesic
+tapt "Předchozí"; sleep 1; tapt "Předchozí"; sleep 1; shot 22b_teplota_zari
 start --ei look 0 --es screen med; shot 23_graf_leku
 tapt "Měsíc"; sleep 1; shot 23b_graf_leku_mesic
 for k in 1 2 3; do tapt "Předchozí"; sleep 1; done; shot 23c_graf_leku_zari

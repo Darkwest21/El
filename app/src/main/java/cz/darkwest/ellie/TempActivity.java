@@ -6,6 +6,7 @@ import android.graphics.Canvas;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.MenuItem;
@@ -23,7 +24,7 @@ import java.util.List;
 public class TempActivity extends Activity {
 
     private Look look;
-    private TextView info;
+    private TextView info, detail;
     private Chart chart;
     private List<Entry> all;
 
@@ -50,7 +51,20 @@ public class TempActivity extends Activity {
         info.setTextSize(14);
         info.setPadding(0, dp(10), 0, dp(4));
         root.addView(info);
+        detail = new TextView(this);
+        detail.setTextColor(look.text);
+        detail.setTextSize(15);
+        detail.setGravity(android.view.Gravity.CENTER);
+        detail.setPadding(dp(8), dp(8), dp(8), dp(8));
+        android.graphics.drawable.GradientDrawable dg = new android.graphics.drawable.GradientDrawable();
+        dg.setCornerRadius(dp(12));
+        dg.setColor(look.card);
+        detail.setBackground(dg);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, -2);
+        dlp.setMargins(0, dp(4), 0, dp(6));
+        root.addView(detail, dlp);
         chart = new Chart(this, look);
+        chart.onDay = this::showDay;
         root.addView(chart, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
         List<Long> ts = new java.util.ArrayList<>();
@@ -75,7 +89,7 @@ public class TempActivity extends Activity {
             long max = 0;
             long[] last = pts.get(pts.size() - 1);
             for (long[] q : pts) max = Math.max(max, q[1]);
-            info.setText(String.format(MainActivity.CS, "Poslední: %.1f °C (%s %s)    Nejvyšší: %.1f °C",
+            info.setText(String.format(MainActivity.CS, "Poslední: %.1f °C (%s %s)   ·   Nejvyšší: %.1f °C",
                     last[1] / 100.0, new SimpleDateFormat("d. M.", MainActivity.CS).format(new Date(last[0])),
                     MainActivity.time(last[0]), max / 100.0));
         }
@@ -92,13 +106,62 @@ public class TempActivity extends Activity {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
     }
 
+    /** Vypise vsechna mereni vybraneho dne. */
+    void showDay(int i, long t0, List<long[]> pts) {
+        if (i < 0) { detail.setText("Klepni na den a uvidíš všechna měření."); return; }
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(t0);
+        c.add(Calendar.DAY_OF_YEAR, i);
+        String d = new SimpleDateFormat("EEEE d. M.", MainActivity.CS).format(c.getTime());
+        StringBuilder b = new StringBuilder(Character.toUpperCase(d.charAt(0)) + d.substring(1)).append("\n");
+        int n = 0;
+        for (long[] q : pts) {
+            if (FoodActivity.dayIndex(start(t0), q[0]) != i) continue;
+            if (n++ > 0) b.append("  ·  ");
+            b.append(MainActivity.time(q[0])).append(" ");
+            b.append(String.format(MainActivity.CS, "%.1f°", q[1] / 100.0));
+            if (q[1] >= 3800) b.append("🔥");
+        }
+        if (n == 0) b.append("bez měření");
+        detail.setText(b);
+    }
+
+    static Calendar start(long t0) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(t0);
+        return c;
+    }
+
+    static int color(double v) {
+        if (v >= 38.0) return 0xFFEF5350;   // horecka
+        if (v >= 37.5) return 0xFFFFB74D;   // zvysena
+        return 0xFF66BB6A;                  // v poradku
+    }
+
+    /** Za kazdy den jeden sloupek od nejnizsi po nejvyssi teplotu, barva podle nejvyssi. Klepnutim vyber dne. */
     static class Chart extends View {
+        interface OnDay { void day(int i, long t0, List<long[]> pts); }
         final Look look; List<long[]> pts = new ArrayList<>(); long t0; int days = 7;
-        final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), dot = new Paint(Paint.ANTI_ALIAS_FLAG),
-                grid = new Paint(), label = new Paint(Paint.ANTI_ALIAS_FLAG), fever = new Paint();
+        OnDay onDay;
+        double[] lo = {}, hi = {}; int sel = -1;
+        float left, right, slot;
+        final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG), grid = new Paint(), label = new Paint(Paint.ANTI_ALIAS_FLAG),
+                value = new Paint(Paint.ANTI_ALIAS_FLAG), fever = new Paint(Paint.ANTI_ALIAS_FLAG), hl = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         void set(List<long[]> pts, long t0, int days) {
             this.pts = pts; this.t0 = t0; this.days = days;
+            lo = new double[days]; hi = new double[days];
+            Calendar from = start(t0);
+            for (long[] q : pts) {
+                int i = FoodActivity.dayIndex(from, q[0]);
+                if (i < 0 || i >= days) continue;
+                double v = q[1] / 100.0;
+                lo[i] = lo[i] == 0 ? v : Math.min(lo[i], v);
+                hi[i] = Math.max(hi[i], v);
+            }
+            sel = -1;
+            for (int i = days - 1; i >= 0; i--) if (hi[i] > 0) { sel = i; break; }
+            if (onDay != null) onDay.day(sel, t0, pts);
             invalidate();
         }
 
@@ -106,50 +169,73 @@ public class TempActivity extends Activity {
             super(c);
             this.look = look;
             float d = c.getResources().getDisplayMetrics().density;
-            line.setColor(0xFFFF8A65); line.setStrokeWidth(3 * d); line.setStyle(Paint.Style.STROKE);
-            dot.setColor(0xFFFF8A65);
             grid.setColor(look.divider); grid.setStrokeWidth(d);
-            label.setColor(look.sub); label.setTextSize(12 * d);
-            fever.setColor(0xFFE57373); fever.setStrokeWidth(1.5f * d); fever.setStyle(Paint.Style.STROKE);
+            label.setColor(look.sub); label.setTextSize(12 * d); label.setTextAlign(Paint.Align.CENTER);
+            value.setColor(look.text); value.setTextSize(12 * d); value.setTextAlign(Paint.Align.CENTER); value.setFakeBoldText(true);
+            fever.setColor(0xFFEF5350); fever.setStrokeWidth(1.5f * d); fever.setStyle(Paint.Style.STROKE);
             fever.setPathEffect(new DashPathEffect(new float[]{8 * d, 6 * d}, 0));
+            hl.setColor(Look.mix(look.bg, look.text, 0.10f));
+        }
+
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent e) {
+            if (days == 0 || slot <= 0) return false;
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN || a == android.view.MotionEvent.ACTION_MOVE) {
+                getParent().requestDisallowInterceptTouchEvent(true);
+                int i = (int) ((e.getX() - left) / slot);
+                if (i >= 0 && i < days && i != sel) {
+                    sel = i;
+                    if (onDay != null) onDay.day(sel, t0, pts);
+                    invalidate();
+                }
+                return true;
+            }
+            return a == android.view.MotionEvent.ACTION_UP || super.onTouchEvent(e);
         }
 
         @Override
         protected void onDraw(Canvas c) {
             float d = getResources().getDisplayMetrics().density;
-            float left = 40 * d, top = 16 * d, right = getWidth() - 8 * d, bottom = getHeight() - 28 * d;
-            double lo = 36.0, hi = 39.0;
-            for (long[] q : pts) { lo = Math.min(lo, Math.floor(q[1] / 100.0)); hi = Math.max(hi, Math.ceil(q[1] / 100.0)); }
-            long span = days * 24L * 3600 * 1000;
-            // vodorovne cary po 0,5 °C
-            for (double v = lo; v <= hi + 0.001; v += 0.5) {
-                float y = (float) (bottom - (v - lo) / (hi - lo) * (bottom - top));
-                c.drawLine(left, y, right, y, grid);
-                if (Math.abs(v - Math.rint(v)) < 0.01) c.drawText((int) v + "°", 4 * d, y + 4 * d, label);
+            left = 38 * d; right = getWidth() - 6 * d;
+            float top = 12 * d, bottom = getHeight() - 26 * d;
+            double min = 36.0, max = 38.5;
+            for (int i = 0; i < days; i++) if (hi[i] > 0) { min = Math.min(min, lo[i]); max = Math.max(max, hi[i]); }
+            min = Math.floor(min * 2) / 2 - 0.5; max = Math.ceil(max * 2) / 2 + 0.5;
+            final double fmin = min, fmax = max;
+            java.util.function.DoubleUnaryOperator Y = v -> bottom - (v - fmin) / (fmax - fmin) * (bottom - top);
+            Paint yl = new Paint(label); yl.setTextAlign(Paint.Align.RIGHT);
+            for (double v = min; v <= max + 0.001; v += 0.5) {
+                float y = (float) Y.applyAsDouble(v);
+                boolean whole = Math.abs(v - Math.rint(v)) < 0.01;
+                if (whole) { c.drawLine(left, y, right, y, grid); c.drawText((int) v + "°", left - 6 * d, y + 4 * d, yl); }
             }
-            // hranice horecky 38 °C
-            float fy = (float) (bottom - (38.0 - lo) / (hi - lo) * (bottom - top));
+            float fy = (float) Y.applyAsDouble(38.0);
             Path fp = new Path(); fp.moveTo(left, fy); fp.lineTo(right, fy);
             c.drawPath(fp, fever);
-            // dny
-            SimpleDateFormat f = new SimpleDateFormat("d. M.", MainActivity.CS);
+            Paint ft = new Paint(label); ft.setColor(0xFFEF5350); ft.setTextAlign(Paint.Align.LEFT);
+            c.drawText("horečka", left + 4 * d, fy - 5 * d, ft);
+
+            slot = (right - left) / days;
+            float w = Math.max(4 * d, Math.min(slot * 0.6f, 28 * d));
+            if (sel >= 0) c.drawRoundRect(new RectF(left + slot * sel, top, left + slot * (sel + 1), bottom), 6 * d, 6 * d, hl);
+            SimpleDateFormat f = new SimpleDateFormat(days <= 7 ? "EE d." : "d.", MainActivity.CS);
+            Calendar cal = Calendar.getInstance();
             for (int i = 0; i < days; i++) {
-                float x = left + (right - left) * i / days;
-                boolean lab = days <= 7 || i % 5 == 0;
-                if (lab) c.drawLine(x, top, x, bottom, grid);
-                Calendar cal = Calendar.getInstance(); cal.setTimeInMillis(t0); cal.add(Calendar.DAY_OF_YEAR, i);
-                if (lab) c.drawText((days <= 7 ? new SimpleDateFormat("EE d.", MainActivity.CS) : f).format(new Date(cal.getTimeInMillis())), x + 4 * d, bottom + 18 * d, label);
+                float cx = left + slot * (i + 0.5f);
+                if (hi[i] > 0) {
+                    float y1 = (float) Y.applyAsDouble(hi[i]), y0 = (float) Y.applyAsDouble(lo[i]);
+                    if (y0 - y1 < w) { float m = (y0 + y1) / 2; y0 = Math.max(y0, m + w / 2); y1 = Math.min(y1, m - w / 2); }
+                    bar.setColor(color(hi[i]));
+                    c.drawRoundRect(new RectF(cx - w / 2, y1, cx + w / 2, y0), w / 2, w / 2, bar);
+                    if (days <= 7 || i == sel)
+                        c.drawText(String.format(MainActivity.CS, "%.1f", hi[i]), cx, y1 - 5 * d, value);
+                }
+                cal.setTimeInMillis(t0); cal.add(Calendar.DAY_OF_YEAR, i);
+                int dom = cal.get(Calendar.DAY_OF_MONTH);
+                if (days <= 7 || i == sel || ((dom == 1 || dom % 5 == 0) && Math.abs(i - sel) > 1))
+                    c.drawText(f.format(new Date(cal.getTimeInMillis())), cx, bottom + 17 * d, i == sel ? value : label);
             }
-            if (pts.isEmpty()) return;
-            Path path = new Path();
-            for (int i = 0; i < pts.size(); i++) {
-                long[] q = pts.get(i);
-                float x = left + (right - left) * (q[0] - t0) / (float) span;
-                float y = (float) (bottom - (q[1] / 100.0 - lo) / (hi - lo) * (bottom - top));
-                if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
-                c.drawCircle(x, y, 4.5f * d, dot);
-            }
-            c.drawPath(path, line);
         }
     }
 }
