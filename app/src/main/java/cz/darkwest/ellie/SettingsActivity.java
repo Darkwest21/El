@@ -35,7 +35,6 @@ public class SettingsActivity extends Activity {
         w.setDimAmount(0.6f);
         w.setWindowAnimations(android.R.style.Animation_InputMethod);
         build();
-        if (BuildConfig.DEBUG && getIntent().getBooleanExtra("icons", false)) chooseIcons();
     }
 
     @Override
@@ -87,7 +86,7 @@ public class SettingsActivity extends Activity {
         row(root, "🎨", "Barvy", Look.NAMES[Look.index(this)], v -> startActivity(new Intent(this, LookActivity.class)));
         StringBuilder icons = new StringBuilder();
         for (int t : MainActivity.barTypes(this)) icons.append(Entry.ICONS[t]).append(" ");
-        row(root, "🧷", "Ikonky dole", icons.toString().trim(), v -> chooseIcons());
+        row(root, "🩲", "Ikonky dole", icons.toString().trim(), v -> startActivity(new Intent(this, IconsActivity.class)));
         row(root, "📥", "Importovat poznámky", null, v -> startActivity(new Intent(this, ImportActivity.class)));
         row(root, "♻️", "Obnovit ze zálohy", null, v -> restore());
         row(root, "⬇️", "Aktualizace", "verze " + BuildConfig.VERSION_NAME, v -> UpdateFlow.checkLoud(this));
@@ -192,28 +191,6 @@ public class SettingsActivity extends Activity {
         }
         card.addView(row);
         return row;
-    }
-
-    /** Zapnuti volitelnych ikonek dole. */
-    private void chooseIcons() {
-        String[] names = new String[Entry.EXTRAS.length];
-        boolean[] on = new boolean[Entry.EXTRAS.length];
-        for (int i = 0; i < names.length; i++) {
-            int t = Entry.EXTRAS[i];
-            names[i] = Entry.ICONS[t] + "  " + Entry.NAMES[t];
-            on[i] = Look.prefs(this).getBoolean("extra_" + t, false);
-        }
-        new AlertDialog.Builder(this)
-                .setTitle("Další ikonky dole")
-                .setMultiChoiceItems(names, on, (d, i, checked) -> on[i] = checked)
-                .setPositiveButton("Uložit", (d, w) -> {
-                    android.content.SharedPreferences.Editor ed = Look.prefs(this).edit();
-                    for (int i = 0; i < on.length; i++) ed.putBoolean("extra_" + Entry.EXTRAS[i], on[i]);
-                    ed.putLong("stamp", System.currentTimeMillis()).commit();
-                    build();
-                })
-                .setNegativeButton("Zrušit", null)
-                .show();
     }
 
     /** Vybere soubor zalohy (Download/Ellie/ellie-zaloha.json) a prida z nej chybejici zapisy. */

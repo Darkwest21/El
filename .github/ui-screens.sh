@@ -26,11 +26,15 @@ start --ei look 0 --es screen info; shot 09_info
 start --ei look 0 --es screen bug; shot 10_hlaseni_chyby
 start --ei look 0 --es screen temp; shot 11_graf_teploty
 start --ei look 0 --es screen icons; shot 12_vyber_ikonek
+# presunout posledni radek nahoru dlouhym tazenim
+adb shell input draganddrop 540 1500 540 500 1500 || adb shell input swipe 540 1500 540 500 2500
+sleep 1; shot 12b_ikonky_presun
 start --ei look 0 --ez extras true; shot 13_vsechny_ikonky
 start --ei look 0 --ez night true; shot 14_nocni_rezim
 start --ei look 0 --ez night true --es screen settings; shot 14b_nastaveni_nocni
 start --ez night false --ez extras false --ei look 0; sleep 2
 start --ei look 0 --es screen food; shot 16_graf_jidla
+adb shell input tap 800 300; sleep 1; shot 16b_graf_jidla_mesic
 # import: vzorek poznamek do soukrome slozky aplikace (debug)
 adb push .github/import-sample.txt /data/local/tmp/import.txt
 adb shell "run-as cz.darkwest.ellie mkdir -p files"

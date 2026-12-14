@@ -5,7 +5,13 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 12\n"
+            "Verze 13\n"
+            + "• Nejnovější zápisy jsou nahoře\n"
+            + "• Grafy: přepínání Týden / Měsíc a šipkami ‹ › mezi obdobími\n"
+            + "• Přebalení má ikonku 🩲 místo sponky\n"
+            + "• Ikonky dole: vybereš si ze všech a pořadí změníš podržením a přetažením (⚙ → Ikonky dole, nebo podrž ikonku dole)\n"
+            + "\n"
+            + "Verze 12\n"
             + "• Nové nastavení jako panel zespodu: nahoře rychlá tlačítka Graf jídla, Teplota a Noční režim\n"
             + "\n"
             + "Verze 11\n"
@@ -14,7 +20,7 @@ public final class PatchNotes {
             + "Verze 10\n"
             + "• Import poznámek (⚙ → Importovat poznámky): čte česky i rusky, latinku i azbuku, i s překlepy; před uložením ukáže náhled\n"
             + "• Graf jídla (⚙ → Graf jídla): mléko a příkrm po dnech, období 3, 7, 14 nebo 30 dní, pod sloupci počet krmení\n"
-            + "• Nová ikonka 🧷 Přebalení\n"
+            + "• Nová ikonka Přebalení\n"
             + "\n"
             + "Verze 9\n"
             + "• Po klepnutí na 🍼 jde vybrat Mléko nebo Příkrm 🥣 (jde změnit i v úpravě záznamu)\n"

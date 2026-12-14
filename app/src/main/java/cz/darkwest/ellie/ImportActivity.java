@@ -202,7 +202,7 @@ public class ImportActivity extends Activity {
         int added = new Store(this).addAll(list);
         // ikonky, ktere import pouzil, zapnout dole
         android.content.SharedPreferences.Editor ed = Look.prefs(this).edit();
-        for (Entry e : list) for (int x : Entry.EXTRAS) if (e.type == x) ed.putBoolean("extra_" + x, true);
+        for (Entry e : list) Bar.enable(this, e.type);
         ed.putLong("stamp", System.currentTimeMillis()).commit();
         Toast.makeText(this, added == 0 ? "Všechny zápisy už v aplikaci jsou." : "Importováno zápisů: " + added, Toast.LENGTH_LONG).show();
         finish();

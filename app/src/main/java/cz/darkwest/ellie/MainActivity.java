@@ -59,7 +59,8 @@ public class MainActivity extends Activity {
         if (BuildConfig.DEBUG && getIntent().hasExtra("look")) Look.set(this, getIntent().getIntExtra("look", 0));
         if (BuildConfig.DEBUG && getIntent().hasExtra("night")) Look.setNight(this, getIntent().getBooleanExtra("night", false));
         if (BuildConfig.DEBUG && getIntent().hasExtra("extras"))
-            for (int t : Entry.EXTRAS) Look.prefs(this).edit().putBoolean("extra_" + t, getIntent().getBooleanExtra("extras", false)).commit();
+            Bar.save(this, getIntent().getBooleanExtra("extras", false)
+                    ? java.util.Arrays.asList(0, 8, 1, 9, 2, 4, 6, 3) : java.util.Arrays.asList(0, 1, 2, 3));
         Look.apply(this);
         super.onCreate(state);
         look = Look.get(this);
@@ -141,6 +142,7 @@ public class MainActivity extends Activity {
             b.setTextSize((barTypes().size() > 5 ? 24 : 30) * big);
             b.setPadding(0, dp(night ? 18 : 10), 0, dp(night ? 18 : 10));
             b.setOnClickListener(v -> write(type, null));
+            b.setOnLongClickListener(v -> { startActivity(new Intent(this, IconsActivity.class)); return true; });
             bar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
         root.addView(bar);
@@ -173,12 +175,7 @@ public class MainActivity extends Activity {
     /** Ikonky dole: zakladni, zapnute volitelne a nakonec poznamka. */
     private List<Integer> barTypes() { return barTypes(this); }
 
-    static List<Integer> barTypes(android.content.Context c) {
-        List<Integer> t = new ArrayList<>(java.util.Arrays.asList(0, 1, 2));
-        for (int x : Entry.EXTRAS) if (Look.prefs(c).getBoolean("extra_" + x, false)) t.add(x);
-        t.add(3);
-        return t;
-    }
+    static List<Integer> barTypes(android.content.Context c) { return Bar.get(c); }
 
     /** Nahore: jak dlouho od posledniho krmeni (lahvicka nebo kojeni). */
     private void updateSince() {
@@ -278,7 +275,7 @@ public class MainActivity extends Activity {
         else if ("food".equals(screen)) startActivity(new Intent(this, FoodActivity.class));
         else if ("import".equals(screen)) startActivity(new Intent(this, ImportActivity.class).putExtra("demo", true));
         else if ("temp".equals(screen)) startActivity(new Intent(this, TempActivity.class));
-        else if ("icons".equals(screen)) startActivity(new Intent(this, SettingsActivity.class).putExtra("icons", true));
+        else if ("icons".equals(screen)) startActivity(new Intent(this, IconsActivity.class));
     }
 
     /** Hned po pulnoci znovu sestavi seznam, aby se objevil nadpis noveho dne. */
@@ -478,8 +475,17 @@ public class MainActivity extends Activity {
                 if (u != null) solidUnit.put(k, u);
             }
         }
+        // nejnovejsi nahore: dnesek prvni, v ramci dne od posledniho zapisu
+        long now = System.currentTimeMillis();
         String lastDay = null;
-        for (Entry e : entries) {
+        boolean todayHas = false;
+        for (Entry e : entries) if (dayKey(e.time).equals(dayKey(now))) { todayHas = true; break; }
+        if (!todayHas) {
+            rows.add(dayTitle(now));
+            rows.add(entries.isEmpty() ? "·Klepni dole na ikonku a napiš záznam." : "·Dnes zatím nic.");
+        }
+        for (int idx = entries.size() - 1; idx >= 0; idx--) {
+            Entry e = entries.get(idx);
             String day = dayKey(e.time);
             if (!day.equals(lastDay)) {
                 String title = dayTitle(e.time);
@@ -493,11 +499,6 @@ public class MainActivity extends Activity {
                 lastDay = day;
             }
             rows.add(e);
-        }
-        long now = System.currentTimeMillis();
-        if (!dayKey(now).equals(lastDay)) {
-            rows.add(dayTitle(now));
-            rows.add(entries.isEmpty() ? "·Klepni dole na ikonku a napiš záznam." : "·Dnes zatím nic.");
         }
         adapter.notifyDataSetChanged();
         updateSince();
@@ -531,7 +532,7 @@ public class MainActivity extends Activity {
     }
 
     private void scrollToEnd() {
-        list.post(() -> list.setSelection(adapter.getCount() - 1));
+        list.post(() -> list.setSelection(0)); // nejnovejsi jsou nahore
     }
 
     static String dayKey(long t) {

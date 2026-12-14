@@ -38,6 +38,11 @@
             android:parentActivityName=".MainActivity" />
 
         <activity
+            android:name=".IconsActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
             android:name=".FoodActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />
