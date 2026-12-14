@@ -14,6 +14,9 @@ start() { adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActiv
 start --ez demo true --ei look 0; shot 01_hlavni_tmavy
 adb logcat -c
 start --ei look 0 --es screen new; shot 02_novy_zaznam
+start --ei look 0 --es screen med_new; sleep 1; tapt "½"; tapt "Opakovat a připomenout po"; adb shell input keyevent KEYCODE_BACK; shot 02b_novy_lek
+tapt "Uložit"; sleep 1; shot 02c_lek_ulozen
+start --ei look 0 --es screen profiles; shot 02d_profily
 adb logcat -d -b crash > screens/crash.txt
 start --ei look 0 --es screen edit; shot 03_uprava_zaznamu
 start --ei look 0 --es screen settings; shot 04_nastaveni
@@ -97,8 +100,9 @@ x=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
 m=re.search(r'text=\"hodně\"[^>]*bounds=\"\[\d+,(\d+)\]\[\d+,(\d+)\]',x)
 print((int(m.group(1))+int(m.group(2)))//2 if m else '')")
 echo "radek hodne y=$Y"
-[ -n "$Y" ] && adb shell input swipe 900 $Y 100 $Y 250
-sleep 1; adb exec-out screencap -p > screens/15_smazano_zpet.png
+[ -n "$Y" ] && adb shell input swipe 500 $Y 500 $Y 900
+sleep 1; adb exec-out screencap -p > screens/15_smazat_podrzenim.png
+adb shell input keyevent KEYCODE_BACK
 adb logcat -d -b crash >> screens/crash.txt
 ls -la screens
 if grep -q "FATAL EXCEPTION" screens/crash.txt; then echo "APLIKACE SPADLA"; cat screens/crash.txt | head -40; exit 1; fi
