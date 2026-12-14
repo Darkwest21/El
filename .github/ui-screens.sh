@@ -34,7 +34,15 @@ start --ei look 0 --ez night true; shot 14_nocni_rezim
 start --ei look 0 --ez night true --es screen settings; shot 14b_nastaveni_nocni
 start --ez night false --ez extras false --ei look 0; sleep 2
 start --ei look 0 --es screen food; shot 16_graf_jidla
-adb shell input tap 800 300; sleep 1; shot 16b_graf_jidla_mesic
+tapt() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
+  XY=$(python3 -c "
+import re,sys
+x=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
+m=re.search(r'(?:text|content-desc)=\"'+sys.argv[1]+r'\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',x)
+print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2) if m else print('')" "$1")
+  echo "tap $1 -> $XY"; [ -n "$XY" ] && adb shell input tap $XY; }
+tapt "Měsíc"; sleep 1; shot 16b_graf_jidla_mesic
+tapt "Předchozí"; sleep 1; shot 16c_graf_jidla_minuly_mesic
 # import: vzorek poznamek do soukrome slozky aplikace (debug)
 adb push .github/import-sample.txt /data/local/tmp/import.txt
 adb shell "run-as cz.darkwest.ellie mkdir -p files"
@@ -54,6 +62,7 @@ echo "importovat -> $XY"
 sleep 3; shot 19_po_importu
 start --ei look 0 --es screen food; shot 20_graf_jidla_po_importu
 start --ei look 0 --es screen temp; shot 21_graf_teploty_po_importu
+tapt "Měsíc"; sleep 1; tapt "Předchozí"; sleep 1; shot 22_teplota_minuly_mesic
 start --ei look 0
 # smazani tahem: najde radek "hodně" a odtahne ho doleva
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
