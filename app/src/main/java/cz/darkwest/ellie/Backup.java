@@ -19,19 +19,22 @@ import java.nio.charset.StandardCharsets;
 public final class Backup {
     private Backup() {}
 
-    public static void saveAsync(Context c, String json) {
+    public static void saveAsync(Context c, String json) { saveAsync(c, json, 0); }
+
+    public static void saveAsync(Context c, String json, int profile) {
         if (Build.VERSION.SDK_INT < 29) return;
         final Context app = c.getApplicationContext();
         new Thread(() -> {
-            synchronized (Backup.class) { save(app, json); }
+            synchronized (Backup.class) { save(app, json, profile); }
         }).start();
     }
 
-    static void save(Context c, String json) {
+    static void save(Context c, String json, int profile) {
+        String sfx = profile == 0 ? "" : "-" + profile;
         SharedPreferences p = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
         ContentResolver cr = c.getContentResolver();
         byte[] data = json.getBytes(StandardCharsets.UTF_8);
-        String saved = p.getString("backup_uri", null);
+        String saved = p.getString("backup_uri" + sfx, null);
         if (saved != null) {
             try (OutputStream out = cr.openOutputStream(Uri.parse(saved), "wt")) {
                 if (out != null) { out.write(data); return; }
@@ -39,7 +42,7 @@ public final class Backup {
         }
         try {
             ContentValues v = new ContentValues();
-            v.put(MediaStore.MediaColumns.DISPLAY_NAME, "ellie-zaloha.json");
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, profile == 0 ? "ellie-zaloha.json" : "ellie-zaloha-" + Profiles.fileName(c, profile) + ".json");
             v.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
             v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Ellie");
             Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
@@ -47,7 +50,7 @@ public final class Backup {
             try (OutputStream out = cr.openOutputStream(uri, "wt")) {
                 if (out != null) out.write(data);
             }
-            p.edit().putString("backup_uri", uri.toString()).commit();
+            p.edit().putString("backup_uri" + sfx, uri.toString()).commit();
         } catch (Exception ignored) { }
     }
 

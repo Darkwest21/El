@@ -28,18 +28,25 @@ public class Store {
     static final Object LOCK = new Object();
     private static boolean loadFailed = false;
 
-    public Store(Context context) {
+    final int profile;
+
+    /** Zapisy aktivniho profilu (Profiles). */
+    public Store(Context context) { this(context, Profiles.active(context)); }
+
+    public Store(Context context, int profile) {
         ctx = context.getApplicationContext();
-        file = new AtomicFile(new File(ctx.getFilesDir(), "entries.json"));
-        prev = new AtomicFile(new File(ctx.getFilesDir(), "entries.prev.json"));
-        tombs = new AtomicFile(new File(ctx.getFilesDir(), "deleted.json"));
+        this.profile = profile;
+        String sfx = profile == 0 ? "" : "-" + profile;
+        file = new AtomicFile(new File(ctx.getFilesDir(), "entries" + sfx + ".json"));
+        prev = new AtomicFile(new File(ctx.getFilesDir(), "entries" + sfx + ".prev.json"));
+        tombs = new AtomicFile(new File(ctx.getFilesDir(), "deleted" + sfx + ".json"));
     }
 
     public List<Entry> load() {
         List<Entry> list = null;
         if (file.getBaseFile().exists()) list = read(file);
         if (list == null && prev.getBaseFile().exists()) list = read(prev);
-        if (list == null) {
+        if (list == null && profile == 0) {
             // starsi verze (1.0.x do verze 6): SharedPreferences
             SharedPreferences old = ctx.getSharedPreferences("entries", Context.MODE_PRIVATE);
             String s = old.getString("list", null);
@@ -71,7 +78,7 @@ public class Store {
                     keep.add(e.key());
                     Entry c = old.get(e.key());
                     if (c == null) e.mod = Math.max(e.mod, now);
-                    else if (!c.text.equals(e.text)) e.mod = now;
+                    else if (!c.text.equals(e.text) || c.plan != e.plan || c.rep != e.rep) e.mod = now;
                     else e.mod = Math.max(e.mod, c.mod);
                 }
                 java.util.Map<String, Long> dead = readTombs();
@@ -94,7 +101,7 @@ public class Store {
         }
         write(file, json);
         loadFailed = false;
-        Backup.saveAsync(ctx, json);
+        Backup.saveAsync(ctx, json, profile);
     }
 
     /** Prida zaznamy ze zalohy (bez duplicit). Vrati pocet pridanych. */
@@ -177,7 +184,7 @@ public class Store {
                     if (c == null || e.mod > c.mod) {
                         Long t = dead.get(e.key());
                         if (t != null && t >= e.mod) continue;
-                        if (c == null || !c.text.equals(e.text)) changes++;
+                        if (c == null || !c.text.equals(e.text) || c.plan != e.plan) changes++;
                         all.put(e.key(), e);
                     }
                 }
@@ -253,6 +260,8 @@ public class Store {
                 JSONObject o = arr.getJSONObject(i);
                 Entry e = new Entry(o.getLong("t"), o.getInt("k"), o.optString("x", ""));
                 e.mod = o.optLong("m", e.time);
+                e.plan = o.optInt("p", 0);
+                e.rep = o.optInt("r", 0);
                 list.add(e);
             }
             return list;
@@ -270,6 +279,8 @@ public class Store {
                 o.put("k", e.type);
                 o.put("x", e.text);
                 if (e.mod != e.time) o.put("m", e.mod);
+                if (e.plan != 0) o.put("p", e.plan);
+                if (e.rep != 0) o.put("r", e.rep);
                 arr.put(o);
             }
         } catch (Exception ignored) { }

@@ -15,6 +15,10 @@ public class Entry {
     public String text;
     /** Kdy byl zapis naposledy zmenen (kvuli synchronizaci); u starych zapisu = time. */
     public long mod;
+    /** Lek s pripominkou: 0 = bezny zapis, 1 = naplanovana davka (ceka), 2 = naplanovana a podana. */
+    public int plan;
+    /** Opakovat po tolika minutach (0 = neopakovat). */
+    public int rep;
 
     public Entry(long time, int type, String text) {
         this.time = time;

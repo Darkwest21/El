@@ -55,7 +55,7 @@ public class MedActivity extends Activity {
         root.addView(chart, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
         List<Long> ts = new java.util.ArrayList<>();
-        for (Entry e : all) if (e.type == Entry.MED) ts.add(e.time);
+        for (Entry e : all) if (e.type == Entry.MED && e.plan != 1) ts.add(e.time);
         long[] arr = new long[ts.size()];
         for (int i = 0; i < arr.length; i++) arr[i] = ts.get(i);
         period.setTimes(arr);
@@ -81,7 +81,7 @@ public class MedActivity extends Activity {
         Map<String, int[]> per = new LinkedHashMap<>();
         Map<String, Integer> total = new LinkedHashMap<>();
         for (Entry e : all) {
-            if (e.type != Entry.MED || e.time < t0 || e.time >= t1) continue;
+            if (e.type != Entry.MED || e.plan == 1 || e.time < t0 || e.time >= t1) continue;
             int i = FoodActivity.dayIndex(from, e.time);
             if (i < 0 || i >= days) continue;
             String n = name(e.text);

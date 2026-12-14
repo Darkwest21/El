@@ -38,7 +38,7 @@ import javax.crypto.spec.SecretKeySpec;
  */
 public final class Sync {
     static final String TYPE = "_ellie._tcp.";
-    static final String MAGIC = "ELLIE-SYNC-1";
+    static final String MAGIC = "ELLIE-SYNC-2";
     static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // bez 0/O a 1/I
 
     public interface Listener { void done(int changes, String error); }
@@ -286,6 +286,7 @@ public final class Sync {
         out.write(mac(key, "C", nC, nS));
         byte[] k = mac(key, "K", nC, nS);
         Store st = new Store(ctx);
+        out.writeInt(st.profile);
         send(out, k, st.syncState());
         String theirs = receive(in, k);
         return Math.max(0, st.syncMerge(theirs));
@@ -310,7 +311,7 @@ public final class Sync {
             in.readFully(macC);
             if (!MessageDigest.isEqual(macC, mac(key, "C", nC, nS))) return;
             byte[] k = mac(key, "K", nC, nS);
-            Store st = new Store(ctx);
+            Store st = new Store(ctx, in.readInt()); // stejny profil jako na druhem telefonu
             String theirs = receive(in, k);
             changes = Math.max(0, st.syncMerge(theirs));
             send(out, k, st.syncState());

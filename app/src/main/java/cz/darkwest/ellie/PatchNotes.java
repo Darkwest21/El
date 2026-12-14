@@ -5,7 +5,12 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 23\n"
+            "Verze 24\n"
+            + "• Mazání podržením řádku (swipe zrušen)\n"
+            + "• Profily: klepni na jméno nahoře, přidej další dítě (např. Kvído) – každý má své zápisy\n"
+            + "• ⚕️ Lék: dávka (1, 2, ½, ⅓, ¼, ⅕, ⅛ nebo vlastní) a opakování po h + min s upozorněním; čekající dávka má ❗ a fajfku, po odfajfkování se proškrtne a počítá do grafu léků\n"
+            + "\n"
+            + "Verze 23\n"
             + "• Před aktualizací nabídne zálohu: uložit do telefonu (nahradit předchozí, nebo novou vedle), vybrat místo, nebo poslat; jde i nezálohovat\n"
             + "\n"
             + "Verze 22\n"
