@@ -66,6 +66,16 @@ if grep -q 'text="Importovat ' /tmp/ui.xml; then echo "import znovu"; adb shell 
 adb shell dumpsys activity activities | grep -i "mResumedActivity\|topResumed" | head -3
 shot 19_po_importu
 start --ei look 0 --es screen food; shot 20_graf_jidla_po_importu
+# posuvnik: tahem doleva na zari
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
+TL=$(python3 -c "
+import re
+x=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
+m=re.search(r'content-desc=\"Posuvník období\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',x)
+print(int(m.group(1)),int(m.group(3)),(int(m.group(2))+int(m.group(4)))//2 if m else '') if m else print('')")
+echo "posuvnik -> $TL"
+if [ -n "$TL" ]; then set -- $TL; adb shell input swipe $(( $2 - 40 )) $3 $(( $1 + ($2 - $1) * 45 / 100 )) $3 900; fi
+sleep 1; shot 20b_posuvnik_zari
 start --ei look 0 --es screen temp; shot 21_graf_teploty_po_importu
 tapt "Měsíc"; sleep 1; tapt "Předchozí"; sleep 1; shot 22_teplota_minuly_mesic
 start --ei look 0 --es screen med; shot 23_graf_leku

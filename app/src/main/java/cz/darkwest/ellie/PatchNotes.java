@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 13\n"
+            "Verze 14\n"
+            + "• Grafy mají posuvník: tahem prstem se posuneš na jiný týden nebo měsíc, slabé sloupky ukazují, kde jsou zápisy\n"
+            + "\n"
+            + "Verze 13\n"
             + "• Nejnovější zápisy jsou nahoře\n"
             + "• Grafy: přepínání Týden / Měsíc a šipkami ‹ › mezi obdobími\n"
             + "• Přebalení má ikonku 🩲 místo sponky\n"
