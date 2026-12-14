@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 26\n"
+            "Verze 27\n"
+            + "• Hezčí volba dávky: přepínač Kusy | Část a pod ním − číslo + (bez klávesnice)\n"
+            + "\n"
+            + "Verze 26\n"
             + "• Dávka léku: Kusy, nebo Část 1/… a číslo dopíšeš sám\n"
             + "• Opakování ručně po dnech, hodinách a minutách\n"
             + "• Lék zadaný zpětně doplní všechny propadlé dávky k odfajfkování a další budoucí\n"
