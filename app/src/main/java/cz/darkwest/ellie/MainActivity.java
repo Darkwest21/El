@@ -333,6 +333,8 @@ public class MainActivity extends Activity {
                 d.add(new Entry(c.getTimeInMillis() - k * day + 12 * 3600000L, 2, String.format(CS, "%.1f °C", 37.0 + (4 - k) * 0.4)));
             }
             d.add(new Entry(now - 150 * 60000L, 6, "Nurofen 2,5 ml"));
+            d.add(new Entry(now - 100 * 60000L, Entry.SOLID, "mrkev 80 g"));
+            d.add(new Entry(y + 4 * 3600000L, Entry.SOLID, "banán 60 g"));
             java.util.Collections.sort(d, (a, b) -> Long.compare(a.time, b.time));
             store.save(d);
         }
@@ -362,15 +364,27 @@ public class MainActivity extends Activity {
     /** Okno pro psani noveho zaznamu (cas = ted). */
     private void write(int type, Entry unused) {
         final EditText input = textField(type, "");
+        final int[] kind = {type};
+        View content = pad(input);
+        if (type == Entry.MILK) {
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(dp(20), dp(8), dp(20), 0);
+            box.addView(kindRow(kind, input));
+            final int[] kind = {e.type};
+        if (e.type == Entry.MILK || e.type == Entry.SOLID) box.addView(kindRow(kind, input));
+        box.addView(input);
+            content = box;
+        }
         final AlertDialog d = new AlertDialog.Builder(this)
                 .setTitle(Entry.ICONS[type] + "  " + Entry.NAMES[type])
-                .setView(pad(input))
-                .setPositiveButton("Uložit", (dlg, w) -> add(type, input.getText().toString()))
+                .setView(content)
+                .setPositiveButton("Uložit", (dlg, w) -> add(kind[0], input.getText().toString()))
                 .setNegativeButton("Zrušit", null)
                 .create();
         input.setOnEditorActionListener((v, actionId, ev) -> {
             if (actionId == EditorInfo.IME_ACTION_DONE) {
-                add(type, input.getText().toString());
+                add(kind[0], input.getText().toString());
                 d.dismiss();
                 return true;
             }
@@ -379,6 +393,44 @@ public class MainActivity extends Activity {
         d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
         d.show();
         input.requestFocus();
+    }
+
+    /** Dve tlacitka "Mleko / Prikrm" pod lahvickou; vybrany typ je v kind[0]. */
+    private View kindRow(int[] kind, EditText input) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, 0, 0, dp(8));
+        final TextView[] btn = new TextView[2];
+        final int[] types = {Entry.MILK, Entry.SOLID};
+        final String[] labels = {"🍼  Mléko", "🥣  Příkrm"};
+        final Runnable paint = () -> {
+            for (int i = 0; i < 2; i++) {
+                boolean on = kind[0] == types[i];
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+                g.setCornerRadius(dp(20));
+                g.setColor(on ? look.header : 0x00000000);
+                g.setStroke(dp(1), on ? look.header : look.sub);
+                btn[i].setBackground(g);
+                btn[i].setTextColor(on ? (Look.isLight(look.header) ? 0xFF111111 : 0xFFFFFFFF) : look.text);
+            }
+            input.setHint(Entry.HINTS[kind[0]]);
+        };
+        for (int i = 0; i < 2; i++) {
+            final int t = types[i];
+            TextView b = new TextView(this);
+            b.setText(labels[i]);
+            b.setTextSize(16 * big);
+            b.setGravity(Gravity.CENTER);
+            b.setPadding(dp(8), dp(10), dp(8), dp(10));
+            b.setContentDescription(t == Entry.MILK ? "Mléko" : "Příkrm");
+            b.setOnClickListener(v -> { kind[0] = t; paint.run(); });
+            btn[i] = b;
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(i == 0 ? 0 : dp(6), 0, i == 0 ? dp(6) : 0, 0);
+            row.addView(b, lp);
+        }
+        paint.run();
+        return row;
     }
 
     private void add(int type, String text) {
@@ -421,6 +473,8 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(8), dp(20), 0);
+        final int[] kind = {e.type};
+        if (e.type == Entry.MILK || e.type == Entry.SOLID) box.addView(kindRow(kind, input));
         box.addView(input);
         box.addView(timeRow);
 
@@ -429,6 +483,7 @@ public class MainActivity extends Activity {
                 .setView(box)
                 .setPositiveButton("Uložit", (dlg, w) -> {
                     e.text = input.getText().toString().trim();
+                    e.type = kind[0];
                     long keep = e.time % 60000; // sekundy: zachova poradi v ramci minuty
                     when.set(Calendar.SECOND, 0);
                     when.set(Calendar.MILLISECOND, 0);
@@ -476,15 +531,20 @@ public class MainActivity extends Activity {
     private void refresh() {
         entries = store.load();
         rows.clear();
-        // soucet ml z lahvicky za kazdy den
-        java.util.Map<String, Double> ml = new java.util.HashMap<>();
+        // soucty za kazdy den: mleko (ml) a prikrm zvlast
+        java.util.Map<String, Double> ml = new java.util.HashMap<>(), solid = new java.util.HashMap<>();
+        java.util.Map<String, String> solidUnit = new java.util.HashMap<>();
         for (Entry e : entries) {
-            if (e.type != 0) continue;
+            if (e.type != Entry.MILK && e.type != Entry.SOLID) continue;
             double v = number(e.text);
-            if (v > 0) {
-                String k = dayKey(e.time);
-                Double prev = ml.get(k);
-                ml.put(k, (prev == null ? 0 : prev) + v);
+            if (v <= 0) continue;
+            String k = dayKey(e.time);
+            java.util.Map<String, Double> m = e.type == Entry.MILK ? ml : solid;
+            Double prev = m.get(k);
+            m.put(k, (prev == null ? 0 : prev) + v);
+            if (e.type == Entry.SOLID && !solidUnit.containsKey(k)) {
+                String u = unit(e.text);
+                if (u != null) solidUnit.put(k, u);
             }
         }
         String lastDay = null;
@@ -492,8 +552,12 @@ public class MainActivity extends Activity {
             String day = dayKey(e.time);
             if (!day.equals(lastDay)) {
                 String title = dayTitle(e.time);
-                Double sum = ml.get(day);
+                Double sum = ml.get(day), sol = solid.get(day);
                 if (sum != null) title += "   " + Entry.ICONS[0] + " " + formatMl(sum);
+                if (sol != null) {
+                    String u = solidUnit.get(day);
+                    title += (sum != null ? " · " : "   ") + Entry.ICONS[Entry.SOLID] + " " + formatNum(sol) + (u != null ? " " + u : "");
+                }
                 rows.add(title);
                 lastDay = day;
             }
@@ -519,7 +583,20 @@ public class MainActivity extends Activity {
     }
 
     static String formatMl(double v) {
-        return (v == Math.rint(v) ? String.valueOf((long) v) : String.format(CS, "%.1f", v)) + " ml";
+        return formatNum(v) + " ml";
+    }
+
+    static String formatNum(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.format(CS, "%.1f", v);
+    }
+
+    static final java.util.regex.Pattern UNIT = java.util.regex.Pattern.compile("\\d\\s*(ml|g|ks|lžič\\w*)", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Jednotka za prvnim cislem (g, ml, ...), jinak null. */
+    static String unit(String text) {
+        if (text == null) return null;
+        java.util.regex.Matcher m = UNIT.matcher(text);
+        return m.find() ? m.group(1).toLowerCase(CS) : null;
     }
 
     private void scrollToEnd() {
