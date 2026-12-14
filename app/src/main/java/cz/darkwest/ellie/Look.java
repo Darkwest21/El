@@ -45,7 +45,15 @@ public final class Look {
         return (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) > 150;
     }
 
+    /** Nocni rezim: cerne pozadi, tlumene teple barvy, nizky jas, velka tlacitka. */
+    public static boolean night(Context c) { return prefs(c).getBoolean("night", false); }
+
+    public static void setNight(Context c, boolean on) {
+        prefs(c).edit().putBoolean("night", on).putLong("stamp", System.currentTimeMillis()).commit();
+    }
+
     public static Look get(Context c) {
+        if (night(c)) return new Look(0xFF000000, 0xFFC8A27C, 0xFF7D6550, 0xFFB5804F, 0xFF080605, 0xFF1C1510, 0xFF120E0B);
         switch (index(c)) {
             case 1: return new Look(0xFF1A1326, 0xFFF1ECFA, 0xFFA99BC4, 0xFFCBB6F5, 0xFF241A36, 0xFF33264A, 0xFF2A2140);
             case 2: return new Look(0xFFFFFFFF, 0xFF111111, 0xFF666666, 0xFF5E35B1, 0xFFF7F3FB, 0xFFE6E6E6, 0xFFF2F2F2);
@@ -59,6 +67,7 @@ public final class Look {
 
     /** Volat v onCreate pred super.onCreate. */
     public static void apply(Activity a) {
+        if (night(a)) { a.setTheme(R.style.AppTheme_Night); return; }
         switch (index(a)) {
             case 1: a.setTheme(R.style.AppTheme_Purple); break;
             case 2: a.setTheme(R.style.AppTheme_Light); break;

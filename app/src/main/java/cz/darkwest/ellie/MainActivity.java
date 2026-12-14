@@ -39,11 +39,17 @@ public class MainActivity extends Activity {
 
     private Store store;
     private Look look;
+    private float big = 1f; // nocni rezim = vetsi pismo
     private long lookStamp;
     private List<Entry> entries;
     private final List<Object> rows = new ArrayList<>(); // String = nadpis dne, Entry = radek
     private Adapter adapter;
-    private ListView list;
+    private SwipeListView list;
+    private TextView since;
+    private LinearLayout undoBar;
+    private Entry removed;
+    private final Runnable hideUndo = () -> { if (undoBar != null) undoBar.setVisibility(View.GONE); removed = null; };
+    private final Runnable tick = new Runnable() { public void run() { updateSince(); handler.postDelayed(this, 30000); } };
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable midnight = () -> { refresh(); scheduleMidnight(); };
     private static boolean updateChecked = false;
@@ -51,6 +57,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         if (BuildConfig.DEBUG && getIntent().hasExtra("look")) Look.set(this, getIntent().getIntExtra("look", 0));
+        if (BuildConfig.DEBUG && getIntent().hasExtra("night")) Look.setNight(this, getIntent().getBooleanExtra("night", false));
+        if (BuildConfig.DEBUG && getIntent().hasExtra("extras"))
+            for (int t : Entry.EXTRAS) Look.prefs(this).edit().putBoolean("extra_" + t, getIntent().getBooleanExtra("extras", false)).commit();
         Look.apply(this);
         super.onCreate(state);
         look = Look.get(this);
@@ -60,8 +69,25 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(look.bg);
+        boolean night = Look.night(this);
+        big = night ? 1.25f : 1f;
+        if (night) { // utlumeny jas jen v teto aplikaci
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.screenBrightness = 0.03f;
+            getWindow().setAttributes(lp);
+        }
 
-        list = new ListView(this);
+        // cas od posledniho krmeni
+        since = new TextView(this);
+        since.setTextSize(night ? 20 : 15);
+        since.setTextColor(look.text);
+        since.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        since.setPadding(dp(16), dp(8), dp(16), dp(8));
+        since.setBackgroundColor(look.card);
+        root.addView(since);
+
+        list = new SwipeListView(this);
+        list.setOnSwipe(this::swipeDelete);
         list.setDivider(new ColorDrawable(look.divider));
         list.setDividerHeight(1);
         list.setClipToPadding(false);
@@ -83,17 +109,37 @@ public class MainActivity extends Activity {
         line.setBackgroundColor(look.divider);
         root.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
 
+        // lista "Zaznam smazan · ZPET"
+        undoBar = new LinearLayout(this);
+        undoBar.setOrientation(LinearLayout.HORIZONTAL);
+        undoBar.setGravity(Gravity.CENTER_VERTICAL);
+        undoBar.setBackgroundColor(look.card);
+        undoBar.setPadding(dp(16), 0, dp(4), 0);
+        TextView undoText = new TextView(this);
+        undoText.setText("Záznam smazán");
+        undoText.setTextColor(look.text);
+        undoText.setTextSize(15);
+        undoBar.addView(undoText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button undo = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        undo.setText("Zpět");
+        undo.setTextColor(look.header);
+        undo.setTextSize(16);
+        undo.setOnClickListener(v -> undoDelete());
+        undoBar.addView(undo);
+        undoBar.setVisibility(View.GONE);
+        root.addView(undoBar);
+
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setBackgroundColor(look.bar);
-        for (int i = 0; i < Entry.ICONS.length; i++) {
+        for (int i : barTypes()) {
             final int type = i;
             Button b = new Button(this, null, android.R.attr.borderlessButtonStyle);
             b.setText(Entry.ICONS[i]);
             b.setContentDescription(Entry.NAMES[i]);
             b.setAllCaps(false);
-            b.setTextSize(30);
-            b.setPadding(0, dp(10), 0, dp(10));
+            b.setTextSize((barTypes().size() > 5 ? 24 : 30) * big);
+            b.setPadding(0, dp(night ? 18 : 10), 0, dp(night ? 18 : 10));
             b.setOnClickListener(v -> write(type, null));
             bar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
@@ -109,6 +155,8 @@ public class MainActivity extends Activity {
         refresh();
         scrollToEnd();
         scheduleMidnight();
+        handler.removeCallbacks(tick);
+        handler.post(tick);
         if (!updateChecked && !BuildConfig.DEBUG) {
             updateChecked = true;
             UpdateFlow.checkQuietly(this);
@@ -119,10 +167,59 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         handler.removeCallbacks(midnight);
+        handler.removeCallbacks(tick);
+    }
+
+    /** Ikonky dole: zakladni, zapnute volitelne a nakonec poznamka. */
+    private List<Integer> barTypes() {
+        List<Integer> t = new ArrayList<>(java.util.Arrays.asList(0, 1, 2));
+        for (int x : Entry.EXTRAS) if (Look.prefs(this).getBoolean("extra_" + x, false)) t.add(x);
+        t.add(3);
+        return t;
+    }
+
+    /** Nahore: jak dlouho od posledniho krmeni (lahvicka nebo kojeni). */
+    private void updateSince() {
+        if (entries == null) return;
+        long now = System.currentTimeMillis();
+        Entry last = null;
+        for (Entry e : entries) if (e.isFeeding() && e.time <= now && (last == null || e.time >= last.time)) last = e;
+        if (last == null) { since.setVisibility(View.GONE); return; }
+        long min = (now - last.time) / 60000;
+        String ago = min < 1 ? "právě teď" : min < 60 ? "před " + min + " min"
+                : "před " + (min / 60) + " h" + (min % 60 > 0 ? " " + (min % 60) + " min" : "");
+        String what = last.text == null || last.text.isEmpty() ? "" : " · " + last.text;
+        since.setText(last.icon() + "  " + ago + "   (" + time(last.time) + what + ")");
+        since.setVisibility(View.VISIBLE);
+    }
+
+    private void swipeDelete(int pos) {
+        if (pos < 0 || pos >= rows.size() || !(rows.get(pos) instanceof Entry)) return;
+        Entry e = (Entry) rows.get(pos);
+        entries.remove(e);
+        store.save(entries);
+        removed = e;
+        refresh();
+        undoBar.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(hideUndo);
+        handler.postDelayed(hideUndo, 6000);
+    }
+
+    private void undoDelete() {
+        if (removed == null) return;
+        entries.add(removed);
+        java.util.Collections.sort(entries, (a, b) -> Long.compare(a.time, b.time));
+        store.save(entries);
+        removed = null;
+        handler.removeCallbacks(hideUndo);
+        undoBar.setVisibility(View.GONE);
+        refresh();
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+        menu.add(0, 3, 0, Look.night(this) ? "\u2600\uFE0F" : "\uD83C\uDF19")
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         menu.add(0, 2, 0, "\u2699\uFE0F")
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         menu.add(0, 1, 1, "O aplikaci").setIcon(android.R.drawable.ic_menu_info_details)
@@ -134,19 +231,47 @@ public class MainActivity extends Activity {
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == 1) { startActivity(new Intent(this, InfoActivity.class)); return true; }
         if (item.getItemId() == 2) { settings(); return true; }
+        if (item.getItemId() == 3) { Look.setNight(this, !Look.night(this)); recreate(); return true; }
         return super.onOptionsItemSelected(item);
     }
 
     private void settings() {
-        String[] items = {"Zkontrolovat aktualizace", "Vzhled: " + Look.NAMES[Look.index(this)], "Obnovit zápisy ze zálohy"};
+        String[] items = {"Zkontrolovat aktualizace", "🌡️ Graf teploty", "Ikonky dole…",
+                (Look.night(this) ? "Noční režim: zapnutý" : "Noční režim: vypnutý"),
+                "Vzhled: " + Look.NAMES[Look.index(this)], "Obnovit zápisy ze zálohy"};
         new AlertDialog.Builder(this)
                 .setTitle("Nastavení · verze " + BuildConfig.VERSION_NAME)
                 .setItems(items, (d, which) -> {
                     if (which == 0) UpdateFlow.checkLoud(this);
-                    else if (which == 1) startActivity(new Intent(this, LookActivity.class));
+                    else if (which == 1) startActivity(new Intent(this, TempActivity.class));
+                    else if (which == 2) chooseIcons();
+                    else if (which == 3) { Look.setNight(this, !Look.night(this)); recreate(); }
+                    else if (which == 4) startActivity(new Intent(this, LookActivity.class));
                     else restore();
                 })
                 .setNegativeButton("Zavřít", null)
+                .show();
+    }
+
+    /** Zapnuti volitelnych ikonek (spanek, kojeni, lek, vaha). */
+    private void chooseIcons() {
+        String[] names = new String[Entry.EXTRAS.length];
+        boolean[] on = new boolean[Entry.EXTRAS.length];
+        for (int i = 0; i < names.length; i++) {
+            int t = Entry.EXTRAS[i];
+            names[i] = Entry.ICONS[t] + "  " + Entry.NAMES[t];
+            on[i] = Look.prefs(this).getBoolean("extra_" + t, false);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Další ikonky dole")
+                .setMultiChoiceItems(names, on, (d, i, checked) -> on[i] = checked)
+                .setPositiveButton("Uložit", (d, w) -> {
+                    android.content.SharedPreferences.Editor ed = Look.prefs(this).edit();
+                    for (int i = 0; i < on.length; i++) ed.putBoolean("extra_" + Entry.EXTRAS[i], on[i]);
+                    ed.commit();
+                    recreate();
+                })
+                .setNegativeButton("Zrušit", null)
                 .show();
     }
 
@@ -203,6 +328,12 @@ public class MainActivity extends Activity {
             d.add(new Entry(now - 3 * 3600000L, 0, "130 ml"));
             d.add(new Entry(now - 2 * 3600000L, 0, "110 ml"));
             d.add(new Entry(now - 3600000L, 1, "hodně"));
+            for (int k = 4; k >= 1; k--) {
+                d.add(new Entry(c.getTimeInMillis() - k * day + 3 * 3600000L, 2, String.format(CS, "%.1f °C", 36.6 + (4 - k) * 0.5)));
+                d.add(new Entry(c.getTimeInMillis() - k * day + 12 * 3600000L, 2, String.format(CS, "%.1f °C", 37.0 + (4 - k) * 0.4)));
+            }
+            d.add(new Entry(now - 150 * 60000L, 6, "Nurofen 2,5 ml"));
+            java.util.Collections.sort(d, (a, b) -> Long.compare(a.time, b.time));
             store.save(d);
         }
         String screen = i.getStringExtra("screen");
@@ -212,6 +343,8 @@ public class MainActivity extends Activity {
         else if ("new".equals(screen)) list.post(() -> write(0, null));
         else if ("edit".equals(screen)) list.postDelayed(() -> { if (entries != null && !entries.isEmpty()) edit(entries.get(entries.size() - 1)); }, 500);
         else if ("settings".equals(screen)) list.post(this::settings);
+        else if ("temp".equals(screen)) startActivity(new Intent(this, TempActivity.class));
+        else if ("icons".equals(screen)) list.post(this::chooseIcons);
     }
 
     /** Hned po pulnoci znovu sestavi seznam, aby se objevil nadpis noveho dne. */
@@ -326,7 +459,7 @@ public class MainActivity extends Activity {
         EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        input.setHint(type == 0 ? "např. 120 ml" : type == 2 ? "např. 37,2 °C" : type == 3 ? "poznámka" : "poznámka (nepovinné)");
+        input.setHint(type >= 0 && type < Entry.HINTS.length ? Entry.HINTS[type] : "poznámka");
         input.setText(text);
         input.setSelection(text.length());
         return input;
@@ -372,6 +505,7 @@ public class MainActivity extends Activity {
             rows.add(entries.isEmpty() ? "·Klepni dole na ikonku a napiš záznam." : "·Dnes zatím nic.");
         }
         adapter.notifyDataSetChanged();
+        updateSince();
     }
 
     static final java.util.regex.Pattern NUM = java.util.regex.Pattern.compile("(\\d+(?:[.,]\\d+)?)");
@@ -438,19 +572,21 @@ public class MainActivity extends Activity {
                     row.setGravity(Gravity.CENTER_VERTICAL);
                     row.setPadding(dp(16), dp(6), dp(16), dp(6));
                     TextView tTime = new TextView(MainActivity.this);
-                    tTime.setTextSize(15);
+                    tTime.setTextSize(15 * big);
                     tTime.setTypeface(Typeface.MONOSPACE);
                     tTime.setTextColor(look.sub);
                     TextView tIcon = new TextView(MainActivity.this);
-                    tIcon.setTextSize(19);
+                    tIcon.setTextSize(19 * big);
                     tIcon.setPadding(dp(10), 0, dp(10), 0);
                     TextView tText = new TextView(MainActivity.this);
-                    tText.setTextSize(16);
+                    tText.setTextSize(16 * big);
                     tText.setTextColor(look.text);
                     row.addView(tTime);
                     row.addView(tIcon);
                     row.addView(tText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 }
+                row.setTranslationX(0);
+                row.setAlpha(1);
                 ((TextView) row.getChildAt(0)).setText(time(e.time));
                 ((TextView) row.getChildAt(1)).setText(e.icon());
                 ((TextView) row.getChildAt(2)).setText(e.text);
@@ -461,13 +597,13 @@ public class MainActivity extends Activity {
             if (t == null) t = new TextView(MainActivity.this);
             if (s.startsWith("·")) { // napoveda
                 t.setText(s.substring(1));
-                t.setTextSize(14);
+                t.setTextSize(14 * big);
                 t.setTypeface(Typeface.DEFAULT, Typeface.ITALIC);
                 t.setTextColor(look.sub);
                 t.setPadding(dp(16), dp(6), dp(16), dp(6));
             } else {
                 t.setText(s);
-                t.setTextSize(16);
+                t.setTextSize(16 * big);
                 t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
                 t.setTextColor(look.header);
                 t.setPadding(dp(16), dp(14), dp(16), dp(4));

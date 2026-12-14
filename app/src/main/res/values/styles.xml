@@ -17,4 +17,11 @@
         <item name="android:colorPrimaryDark">#5E35B1</item>
         <item name="android:colorAccent">#7E57C2</item>
     </style>
+    <style name="AppTheme.Night" parent="@android:style/Theme.Material">
+        <item name="android:colorPrimary">#0A0806</item>
+        <item name="android:colorPrimaryDark">#000000</item>
+        <item name="android:colorAccent">#B5804F</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:textColorPrimary">#C8A27C</item>
+    </style>
 </resources>

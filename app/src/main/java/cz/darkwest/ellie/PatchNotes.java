@@ -5,7 +5,14 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 7\n"
+            "Verze 8\n"
+            + "• Nahoře je vidět, jak dlouho je od posledního krmení\n"
+            + "• Graf teploty za posledních 5 dní (⚙ → Graf teploty)\n"
+            + "• Další ikonky (spánek, kojení, lék, váha), zapínají se v ⚙ → Ikonky dole\n"
+            + "• Smazání záznamu tahem do strany, s tlačítkem Zpět\n"
+            + "• Noční režim 🌙: černé pozadí, tlumené barvy, nízký jas a větší tlačítka\n"
+            + "\n"
+            + "Verze 7\n"
             + "• Zápisy se ukládají okamžitě a bezpečně, po aktualizaci vždy zůstanou\n"
             + "• Automatická záloha zápisů do Stažené soubory → Ellie (zůstane i po odinstalování)\n"
             + "• ⚙ → Obnovit zápisy ze zálohy\n"

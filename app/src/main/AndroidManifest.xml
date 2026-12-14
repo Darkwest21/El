@@ -32,6 +32,11 @@
             android:parentActivityName=".MainActivity" />
 
         <activity
+            android:name=".TempActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
             android:name=".LookActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />
