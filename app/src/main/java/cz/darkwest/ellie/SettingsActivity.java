@@ -16,19 +16,24 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** Nastaveni: skupiny Prehledy, Vzhled, Zapisy, Aplikace. */
+/** Nastaveni jako panel zespodu: nahore rychla tlacitka (grafy, nocni rezim), pod tim seznam. */
 public class SettingsActivity extends Activity {
     static final int PICK_BACKUP = 41;
     private Look look;
 
     @Override
     protected void onCreate(Bundle state) {
-        Look.apply(this);
+        look = Look.get(this);
+        setTheme(Look.isLight(look.bg) ? R.style.Sheet_Light : R.style.Sheet);
         super.onCreate(state);
-        if (getActionBar() != null) {
-            getActionBar().setDisplayHomeAsUpEnabled(true);
-            getActionBar().setTitle("Nastavení");
-        }
+        setFinishOnTouchOutside(true);
+        android.view.Window w = getWindow();
+        w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        w.setGravity(Gravity.BOTTOM);
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        w.setDimAmount(0.6f);
+        w.setWindowAnimations(android.R.style.Animation_InputMethod);
         build();
         if (BuildConfig.DEBUG && getIntent().getBooleanExtra("icons", false)) chooseIcons();
     }
@@ -43,35 +48,80 @@ public class SettingsActivity extends Activity {
         look = Look.get(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(0, 0, 0, dp(24));
+        root.setPadding(0, dp(10), 0, dp(14));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(look.card == look.bg ? look.bar : Look.mix(look.bg, look.text, 0.07f));
+        float r = dp(22);
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        root.setBackground(bg);
 
-        LinearLayout c = group(root, "Přehledy");
-        row(c, "🍼", "Graf jídla", null, v -> startActivity(new Intent(this, FoodActivity.class)));
-        row(c, "🌡️", "Graf teploty", null, v -> startActivity(new Intent(this, TempActivity.class)));
+        View grab = new View(this);
+        GradientDrawable gg = new GradientDrawable();
+        gg.setCornerRadius(dp(2));
+        gg.setColor(look.sub);
+        grab.setBackground(gg);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(40), dp(4));
+        glp.gravity = Gravity.CENTER_HORIZONTAL;
+        glp.setMargins(0, 0, 0, dp(10));
+        root.addView(grab, glp);
 
-        c = group(root, "Vzhled");
-        Switch sw = new Switch(this);
-        sw.setChecked(Look.night(this));
-        sw.setClickable(false);
-        View night = row(c, "🌙", "Noční režim", "tlumený jas, větší tlačítka", null);
-        ((LinearLayout) night).addView(sw);
-        night.setOnClickListener(v -> { Look.setNight(this, !Look.night(this)); recreate(); });
-        row(c, "🎨", "Barvy", Look.NAMES[Look.index(this)], v -> startActivity(new Intent(this, LookActivity.class)));
+        // rychla tlacitka
+        LinearLayout chips = new LinearLayout(this);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.setPadding(dp(12), 0, dp(12), dp(12));
+        chip(chips, "🍼", "Graf jídla", false, v -> startActivity(new Intent(this, FoodActivity.class)));
+        chip(chips, "🌡️", "Teplota", false, v -> startActivity(new Intent(this, TempActivity.class)));
+        boolean night = Look.night(this);
+        chip(chips, night ? "☀️" : "🌙", night ? "Denní" : "Noční", night, v -> {
+            Look.setNight(this, !Look.night(this));
+            finish();
+        });
+        root.addView(chips);
+
+        View line = new View(this);
+        line.setBackgroundColor(look.divider);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, dp(1));
+        llp.setMargins(dp(18), 0, dp(18), dp(4));
+        root.addView(line, llp);
+
+        row(root, "🎨", "Barvy", Look.NAMES[Look.index(this)], v -> startActivity(new Intent(this, LookActivity.class)));
         StringBuilder icons = new StringBuilder();
         for (int t : MainActivity.barTypes(this)) icons.append(Entry.ICONS[t]).append(" ");
-        row(c, "🧷", "Ikonky dole", icons.toString().trim(), v -> chooseIcons());
+        row(root, "🧷", "Ikonky dole", icons.toString().trim(), v -> chooseIcons());
+        row(root, "📥", "Importovat poznámky", null, v -> startActivity(new Intent(this, ImportActivity.class)));
+        row(root, "♻️", "Obnovit ze zálohy", null, v -> restore());
+        row(root, "⬇️", "Aktualizace", "verze " + BuildConfig.VERSION_NAME, v -> UpdateFlow.checkLoud(this));
+        setContentView(root);
+    }
 
-        c = group(root, "Zápisy");
-        row(c, "📥", "Importovat poznámky", null, v -> startActivity(new Intent(this, ImportActivity.class)));
-        row(c, "♻️", "Obnovit ze zálohy", null, v -> restore());
-
-        c = group(root, "Aplikace");
-        row(c, "⬇️", "Zkontrolovat aktualizace", "verze " + BuildConfig.VERSION_NAME, v -> UpdateFlow.checkLoud(this));
-
-        ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(look.bg);
-        sv.addView(root);
-        setContentView(sv);
+    private void chip(LinearLayout parent, String icon, String label, boolean on, View.OnClickListener click) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER);
+        c.setPadding(dp(4), dp(12), dp(4), dp(12));
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(16));
+        g.setColor(on ? look.header : Look.mix(look.card, look.header, 0.18f));
+        c.setBackground(g);
+        TypedValue tv = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
+        c.setForeground(getDrawable(tv.resourceId));
+        TextView i = new TextView(this);
+        i.setText(icon);
+        i.setTextSize(24);
+        i.setGravity(Gravity.CENTER);
+        c.addView(i);
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextSize(13);
+        t.setGravity(Gravity.CENTER);
+        t.setTextColor(on ? (Look.isLight(look.header) ? 0xFF111111 : 0xFFFFFFFF) : look.text);
+        c.addView(t);
+        c.setContentDescription(label);
+        c.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(dp(4), 0, dp(4), 0);
+        parent.addView(c, lp);
     }
 
     private LinearLayout group(LinearLayout root, String title) {
@@ -97,18 +147,11 @@ public class SettingsActivity extends Activity {
     }
 
     private View row(LinearLayout card, String icon, String title, String sub, View.OnClickListener click) {
-        if (card.getChildCount() > 0) {
-            View line = new View(this);
-            line.setBackgroundColor(look.divider);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(1));
-            lp.setMargins(dp(62), 0, 0, 0);
-            card.addView(line, lp);
-        }
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(14), dp(12), dp(14), dp(12));
-        row.setMinimumHeight(dp(56));
+        row.setPadding(dp(18), dp(9), dp(18), dp(9));
+        row.setMinimumHeight(dp(52));
         TypedValue tv = new TypedValue();
         getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
         row.setForeground(getDrawable(tv.resourceId));

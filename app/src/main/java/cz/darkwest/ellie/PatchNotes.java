@@ -6,7 +6,7 @@ public final class PatchNotes {
 
     public static final String TEXT =
             "Verze 12\n"
-            + "• Nové přehledné nastavení: skupiny Přehledy, Vzhled, Zápisy, Aplikace; noční režim s přepínačem\n"
+            + "• Nové nastavení jako panel zespodu: nahoře rychlá tlačítka Graf jídla, Teplota a Noční režim\n"
             + "\n"
             + "Verze 11\n"
             + "• Import: K bez množství se zapíše jako lahvička (ne kojení)\n"
