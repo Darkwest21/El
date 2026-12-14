@@ -274,7 +274,7 @@ public class MainActivity extends Activity {
         else if ("bug".equals(screen)) startActivity(new Intent(this, InfoActivity.class).putExtra("bug", true));
         else if ("new".equals(screen)) list.post(() -> write(0, null));
         else if ("edit".equals(screen)) list.postDelayed(() -> { if (entries != null && !entries.isEmpty()) edit(entries.get(entries.size() - 1)); }, 500);
-        else if ("settings".equals(screen)) settings();
+        else if ("settings".equals(screen)) list.postDelayed(this::settings, 800);
         else if ("food".equals(screen)) startActivity(new Intent(this, FoodActivity.class));
         else if ("import".equals(screen)) startActivity(new Intent(this, ImportActivity.class).putExtra("demo", true));
         else if ("temp".equals(screen)) startActivity(new Intent(this, TempActivity.class));
