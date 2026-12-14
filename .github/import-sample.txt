@@ -347,3 +347,41 @@ P 21:20
 K 22:00 60 ml Nutrilong 
 P 22:50 
 P 23:20
+K 2:20 80 ml mléko 
+K 5:25 80 ml mléko 
+Oko 8:40
+K 9:00 100 ml mléko ( BioGaia 22 den ) 
+K 13:00 100 ml Nutrilon 
+Oko 15:20 
+K 15:30 50 ml mléko 
+K 17:50 100 ml mléko 
+Oko 23:40 
+K 23:45 120 ml mléko 
+24.09
+K 4:35 80 ml Nutrilon 
+K 7:30 60 ml mléko ( BioGaia 23 den )
+Oko 9:30 
+K 10:05 80 ml mléko 
+K 12:05 70 ml mléko 
+K 13:25 60 ml mléko 
+Oko 13:40 
+K 15:30 80 ml mléko , 60 ml Nutrilon 
+Oko 20:30
+K 20:50 100 ml mléko 
+25.09
+Oko 1:20 
+K 1:25 110 ml mléko 
+K 5:00 50 ml mléko 
+K 6:35 80 ml Nutrilon 
+Oko 8:00
+K 9:00 70 ml mléko 
+Oko 13:00 
+K 13:05 70 ml mléko 
+K 15:15 60 ml mléko ( BioGaia 24 den ) 
+Oko 17:00 
+K 17:30 50 ml mléko 
+K 18:05 80 ml mléko 
+Oko 23:15 
+K 23:20 100 ml mléko 
+
+26.09

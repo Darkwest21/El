@@ -70,6 +70,7 @@ public class SettingsActivity extends Activity {
         chips.setPadding(dp(12), 0, dp(12), dp(12));
         chip(chips, "🍼", "Graf jídla", false, v -> startActivity(new Intent(this, FoodActivity.class)));
         chip(chips, "🌡️", "Teplota", false, v -> startActivity(new Intent(this, TempActivity.class)));
+        chip(chips, Entry.ICONS[Entry.MED], "Léky", false, v -> startActivity(new Intent(this, MedActivity.class)));
         boolean night = Look.night(this);
         chip(chips, night ? "☀️" : "🌙", night ? "Denní" : "Noční", night, v -> {
             Look.setNight(this, !Look.night(this));
@@ -90,6 +91,8 @@ public class SettingsActivity extends Activity {
         row(root, "📥", "Importovat poznámky", null, v -> startActivity(new Intent(this, ImportActivity.class)));
         row(root, "♻️", "Obnovit ze zálohy", null, v -> restore());
         row(root, "⬇️", "Aktualizace", "verze " + BuildConfig.VERSION_NAME, v -> UpdateFlow.checkLoud(this));
+        View del = row(root, "🗑️", "Smazat všechny zápisy", null, v -> deleteAll());
+        ((TextView) ((LinearLayout) del.getTag()).getChildAt(0)).setTextColor(0xFFE57373);
         setContentView(root);
     }
 
@@ -181,6 +184,7 @@ public class SettingsActivity extends Activity {
             texts.addView(s);
         }
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.setTag(texts);
         if (click != null) {
             TextView chev = new TextView(this);
             chev.setText("›");
@@ -193,22 +197,58 @@ public class SettingsActivity extends Activity {
         return row;
     }
 
-    /** Vybere soubor zalohy (Download/Ellie/ellie-zaloha.json) a prida z nej chybejici zapisy. */
+    private boolean replace;
+
+    /** Smazat vse: dvakrat potvrdit, podruhe cervene. */
+    private void deleteAll() {
+        new AlertDialog.Builder(this)
+                .setTitle("Smazat všechno?")
+                .setMessage("Chcete smazat všechny zápisy? Potom můžete importovat poznámky nebo obnovit zálohu načisto.")
+                .setPositiveButton("Ano", (d, w) -> {
+                    AlertDialog a = new AlertDialog.Builder(this)
+                            .setTitle("Opravdu?")
+                            .setMessage("Všechny zápisy se nenávratně smažou.")
+                            .setPositiveButton("Opravdu smazat", (d2, w2) -> {
+                                new Store(this).deleteAll();
+                                Look.prefs(this).edit().putLong("stamp", System.currentTimeMillis()).commit();
+                                Toast.makeText(this, "Všechny zápisy jsou smazané.", Toast.LENGTH_LONG).show();
+                                finish();
+                            })
+                            .setNegativeButton("Ne", null)
+                            .create();
+                    a.setOnShowListener(x -> {
+                        a.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(0xFFE53935);
+                        TextView t = a.findViewById(android.R.id.message);
+                        if (t != null) t.setTextColor(0xFFE53935);
+                    });
+                    a.show();
+                })
+                .setNegativeButton("Ne", null)
+                .show();
+    }
+
+    /** Vybere soubor zalohy (Download/Ellie/ellie-zaloha.json): bud doplni chybejici zapisy, nebo nahradi obdobi zalohy. */
     private void restore() {
         new AlertDialog.Builder(this)
                 .setTitle("Obnovit zápisy")
-                .setMessage("Ellie si zápisy po každé změně sama zálohuje do složky Stažené soubory → Ellie (ellie-zaloha.json). "
-                        + "Vyber tento soubor a chybějící zápisy se doplní. Nic se nesmaže.")
-                .setPositiveButton("Vybrat soubor", (d, w) -> {
-                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                    i.addCategory(Intent.CATEGORY_OPENABLE);
-                    i.setType("*/*");
-                    try { startActivityForResult(i, PICK_BACKUP); } catch (Exception e) {
-                        Toast.makeText(this, "Nejde otevřít výběr souboru.", Toast.LENGTH_LONG).show();
-                    }
-                })
+                .setMessage("Vyber soubor se zálohou (Stažené soubory → Ellie).\n\n"
+                        + "Doplnit: přidá jen chybějící zápisy, nic se nesmaže.\n\n"
+                        + "Nahradit: zápisy ve dnech, které záloha obsahuje, se smažou a nahradí zálohou "
+                        + "(opraví zdvojené zápisy). Dny mimo zálohu zůstanou.")
+                .setPositiveButton("Doplnit", (d, w) -> pick(false))
+                .setNeutralButton("Nahradit", (d, w) -> pick(true))
                 .setNegativeButton("Zrušit", null)
                 .show();
+    }
+
+    private void pick(boolean replace) {
+        this.replace = replace;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try { startActivityForResult(i, PICK_BACKUP); } catch (Exception e) {
+            Toast.makeText(this, "Nejde otevřít výběr souboru.", Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override
@@ -217,8 +257,16 @@ public class SettingsActivity extends Activity {
         if (req != PICK_BACKUP || res != RESULT_OK || data == null || data.getData() == null) return;
         String msg;
         try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
-            int n = new Store(this).merge(Updater.readAll(in));
-            msg = n < 0 ? "Tohle není záloha Ellie." : n == 0 ? "Všechny zápisy už v aplikaci jsou." : "Obnoveno zápisů: " + n;
+            String json = Updater.readAll(in);
+            if (replace) {
+                int n = new Store(this).replaceDays(json);
+                msg = n < 0 ? "Tohle není záloha Ellie." : "Nahrazeno, zápisů ze zálohy: " + n;
+            } else {
+                int n = new Store(this).merge(json);
+                msg = n < 0 ? "Tohle není záloha Ellie." : n == 0 ? "Všechny zápisy už v aplikaci jsou." : "Obnoveno zápisů: " + n;
+            }
+            if (replace) for (Entry e : Store.parse(json)) Bar.enable(this, e.type);
+            Look.prefs(this).edit().putLong("stamp", System.currentTimeMillis()).commit();
         } catch (Exception e) {
             msg = "Soubor se nepodařilo přečíst.";
         }

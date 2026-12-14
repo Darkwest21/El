@@ -35,6 +35,7 @@ public class ImportActivity extends Activity {
     private TextView preview;
     private final Calendar lastDay = Calendar.getInstance();
     private boolean dateChosen = false;
+    private android.widget.CheckBox replace;
     private ImportParser.Result result;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable update = this::update;
@@ -54,7 +55,8 @@ public class ImportActivity extends Activity {
         root.setPadding(dp(16), dp(12), dp(16), dp(24));
 
         TextView help = text("Vlož poznámky tak, jak je máš (česky i rusky). Rozpozná se K = krmení (lahvička), P = přebalení, "
-                + "teplota, čůrání, kakání, koupání, ml mléka a Nutrilonu. Dny se poznají podle přechodu přes půlnoc.", 14, look.sub);
+                + "teplota, čůrání, kakání, koupání, léky (BioGaia, Paralen, Nurofen, Oko), ml mléka a Nutrilonu. "
+                + "Dny se poznají podle řádků s datem (např. 24.09) a podle přechodu přes půlnoc.", 14, look.sub);
         root.addView(help);
 
         input = new EditText(this);
@@ -85,7 +87,7 @@ public class ImportActivity extends Activity {
         });
         root.addView(paste);
 
-        root.addView(text("Poslední den v poznámkách:", 14, look.sub));
+        root.addView(text("Poslední den v poznámkách (s daty v textu se nastaví sám):", 14, look.sub));
         dateBtn = new Button(this);
         dateBtn.setAllCaps(false);
         dateBtn.setOnClickListener(v -> new DatePickerDialog(this, (dp, y, m, d) -> {
@@ -104,6 +106,13 @@ public class ImportActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, dp(10), 0, dp(10));
         root.addView(preview, lp);
+
+        replace = new android.widget.CheckBox(this);
+        replace.setText("Nahradit dosavadní zápisy v těchto dnech (opraví zdvojené zápisy z dřívějšího importu)");
+        replace.setTextColor(look.text);
+        replace.setTextSize(14);
+        replace.setOnCheckedChangeListener((b, on) -> update());
+        root.addView(replace);
 
         go = new Button(this);
         go.setAllCaps(false);
@@ -129,7 +138,16 @@ public class ImportActivity extends Activity {
 
     private void update() {
         result = ImportParser.parse(input.getText().toString());
-        if (!dateChosen && !result.items.isEmpty()) {
+        if (!dateChosen && !result.anchors.isEmpty()) {
+            // v textu jsou data: posledni den = datum posledniho radku s datem + zbyvajici dny
+            ImportParser.Anchor a = result.anchors.get(result.anchors.size() - 1);
+            Calendar now = Calendar.getInstance();
+            int year = now.get(Calendar.YEAR);
+            if (a.month - 1 > now.get(Calendar.MONTH)) year--; // datum "z budoucna" = loni
+            lastDay.clear();
+            lastDay.set(year, a.month - 1, a.dom, 12, 0, 0);
+            lastDay.add(Calendar.DAY_OF_YEAR, result.lastDay() - a.day);
+        } else if (!dateChosen && !result.items.isEmpty()) {
             // vychozi: posledni zapis je dnes, pokud jeho cas uz probehl, jinak vcera
             Calendar now = Calendar.getInstance();
             int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
@@ -161,7 +179,7 @@ public class ImportActivity extends Activity {
             b.append("\nNerozpoznané řádky (přeskočí se):\n");
             for (int i = 0; i < Math.min(5, result.skipped.size()); i++) b.append("• ").append(result.skipped.get(i)).append("\n");
         }
-        b.append("\nExistující zápisy zůstanou, stejné se nezdvojí.");
+        b.append(replace.isChecked() ? "\nZápisy v těchto dnech se nahradí importem." : "\nExistující zápisy zůstanou, stejné se nezdvojí.");
         preview.setText(b.toString().trim());
         go.setEnabled(true);
         go.setText("Importovat " + list.size() + " zápisů");
@@ -182,7 +200,7 @@ public class ImportActivity extends Activity {
     /** Polozky z poznamek -> zaznamy s datem (posledni den = zvolene datum). */
     private List<Entry> entries() {
         List<Entry> out = new ArrayList<>();
-        int last = result.days() - 1;
+        int last = result.lastDay();
         int seq = 0;
         for (ImportParser.Item it : result.items) {
             Calendar c = (Calendar) lastDay.clone();
@@ -199,7 +217,7 @@ public class ImportActivity extends Activity {
 
     private void doImport() {
         List<Entry> list = entries();
-        int added = new Store(this).addAll(list);
+        int added = replace.isChecked() ? new Store(this).replaceDays(Store.toJson(list)) : new Store(this).addAll(list);
         // ikonky, ktere import pouzil, zapnout dole
         android.content.SharedPreferences.Editor ed = Look.prefs(this).edit();
         for (Entry e : list) Bar.enable(this, e.type);

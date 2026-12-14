@@ -38,7 +38,7 @@ tapt() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sd
   XY=$(python3 -c "
 import re,sys
 x=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
-m=re.search(r'(?:text|content-desc)=\"'+sys.argv[1]+r'\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',x)
+m=re.search(r'(?:text|content-desc)=\"'+sys.argv[1]+r'\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',x,re.I)
 print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2) if m else print('')" "$1")
   echo "tap $1 -> $XY"; [ -n "$XY" ] && adb shell input tap $XY; }
 tapt "Měsíc"; sleep 1; shot 16b_graf_jidla_mesic
@@ -63,6 +63,13 @@ sleep 3; shot 19_po_importu
 start --ei look 0 --es screen food; shot 20_graf_jidla_po_importu
 start --ei look 0 --es screen temp; shot 21_graf_teploty_po_importu
 tapt "Měsíc"; sleep 1; tapt "Předchozí"; sleep 1; shot 22_teplota_minuly_mesic
+start --ei look 0 --es screen med; shot 23_graf_leku
+tapt "Měsíc"; sleep 1; shot 23b_graf_leku_mesic
+# smazat vse: jen ukazat oba dotazy, pak "Ne"
+start --ei look 0 --es screen settings; sleep 1
+tapt "Smazat všechny zápisy"; sleep 1; shot 24_smazat_dotaz
+tapt "Ano"; sleep 1; shot 25_smazat_opravdu
+tapt "Ne"; sleep 1
 start --ei look 0
 # smazani tahem: najde radek "hodně" a odtahne ho doleva
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml

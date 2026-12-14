@@ -77,13 +77,39 @@ public class Store {
         return addAll(in);
     }
 
+    /** Smaze vsechny zapisy (predchozi stav zustane jen v entries.prev.json). */
+    public void deleteAll() {
+        load();
+        loadFailed = false;
+        save(new ArrayList<>());
+    }
+
+    /**
+     * Nahradi dny, ktere zaloha obsahuje: zapisy v techto dnech se smazou a vlozi se zaloha.
+     * Ostatni dny zustanou. Vrati pocet zapisu ze zalohy, -1 kdyz to neni zaloha.
+     */
+    public int replaceDays(String json) {
+        List<Entry> in = parse(json);
+        if (in == null || in.isEmpty()) return in == null ? -1 : 0;
+        java.util.Set<String> days = new java.util.HashSet<>();
+        for (Entry e : in) days.add(MainActivity.dayKey(e.time));
+        List<Entry> cur = load();
+        List<Entry> out = new ArrayList<>();
+        for (Entry c : cur) if (!days.contains(MainActivity.dayKey(c.time))) out.add(c);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Entry e : in) if (seen.add(e.time + "|" + e.type + "|" + e.text)) out.add(e);
+        Collections.sort(out, (a, b) -> Long.compare(a.time, b.time));
+        save(out);
+        return in.size();
+    }
+
     /** Prida zaznamy, ktere jeste nejsou (stejny cas a typ). Nic nesmaze. */
     public int addAll(List<Entry> in) {
         List<Entry> cur = load();
         int added = 0;
         outer:
         for (Entry e : in) {
-            for (Entry c : cur) if (c.time == e.time && c.type == e.type) continue outer;
+            for (Entry c : cur) if (c.time == e.time && c.type == e.type && (e.type != Entry.MED || c.text.equals(e.text))) continue outer;
             cur.add(e);
             added++;
         }

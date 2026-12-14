@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -217,8 +218,9 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, 3, 0, Look.night(this) ? "\u2600\uFE0F" : "\uD83C\uDF19")
-                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        MenuItem n = menu.add(0, 3, 0, Look.night(this) ? "Denní režim" : "Noční režim");
+        n.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        n.setActionView(nightButton());
         menu.add(0, 2, 0, "\u2699\uFE0F")
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         menu.add(0, 1, 1, "O aplikaci").setIcon(android.R.drawable.ic_menu_info_details)
@@ -232,6 +234,31 @@ public class MainActivity extends Activity {
         if (item.getItemId() == 2) { settings(); return true; }
         if (item.getItemId() == 3) { Look.setNight(this, !Look.night(this)); recreate(); return true; }
         return super.onOptionsItemSelected(item);
+    }
+
+    /** Velke tlacitko nocniho rezimu. V noci jasne slunce na zlutem kruhu, aby slo najit i za ostreho svetla. */
+    private View nightButton() {
+        boolean night = Look.night(this);
+        TextView b = new TextView(this);
+        b.setText(night ? "\u2600\uFE0F" : "\uD83C\uDF19");
+        b.setTextSize(night ? 30 : 26);
+        b.setGravity(Gravity.CENTER);
+        b.setContentDescription(night ? "Denní režim" : "Noční režim");
+        int size = dp(night ? 52 : 48);
+        if (night) {
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            g.setColor(0xFFFFE04A);
+            g.setStroke(dp(3), 0xFFFFFFFF);
+            b.setBackground(g);
+        }
+        b.setLayoutParams(new ViewGroup.LayoutParams(size, size));
+        b.setOnClickListener(v -> { Look.setNight(this, !Look.night(this)); recreate(); });
+        FrameLayout f = new FrameLayout(this);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.CENTER);
+        lp.setMargins(dp(4), 0, dp(4), 0);
+        f.addView(b, lp);
+        return f;
     }
 
     private void settings() {
@@ -275,6 +302,7 @@ public class MainActivity extends Activity {
         else if ("food".equals(screen)) startActivity(new Intent(this, FoodActivity.class));
         else if ("import".equals(screen)) startActivity(new Intent(this, ImportActivity.class).putExtra("demo", true));
         else if ("temp".equals(screen)) startActivity(new Intent(this, TempActivity.class));
+        else if ("med".equals(screen)) startActivity(new Intent(this, MedActivity.class));
         else if ("icons".equals(screen)) startActivity(new Intent(this, IconsActivity.class));
     }
 
