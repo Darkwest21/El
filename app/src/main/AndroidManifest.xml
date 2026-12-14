@@ -34,6 +34,7 @@
         <activity
             android:name=".SettingsActivity"
             android:exported="false"
+            android:theme="@style/Sheet"
             android:parentActivityName=".MainActivity" />
 
         <activity
