@@ -371,9 +371,7 @@ public class MainActivity extends Activity {
             box.setOrientation(LinearLayout.VERTICAL);
             box.setPadding(dp(20), dp(8), dp(20), 0);
             box.addView(kindRow(kind, input));
-            final int[] kind = {e.type};
-        if (e.type == Entry.MILK || e.type == Entry.SOLID) box.addView(kindRow(kind, input));
-        box.addView(input);
+            box.addView(input);
             content = box;
         }
         final AlertDialog d = new AlertDialog.Builder(this)
