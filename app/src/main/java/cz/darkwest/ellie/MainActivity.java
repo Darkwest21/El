@@ -445,7 +445,7 @@ public class MainActivity extends Activity {
         if (type == Entry.MILK) box.addView(kindRow(kind, input));
         box.addView(input);
         final boolean[] frac = {false};
-        final EditText amount = new EditText(this);
+        final int[] amount = {1};
         final android.widget.CheckBox repeat = new android.widget.CheckBox(this);
         final EditText repD = new EditText(this), repH = new EditText(this), repM = new EditText(this);
         if (type == Entry.MED) box.addView(medExtras(frac, amount, repeat, repD, repH, repM));
@@ -460,7 +460,7 @@ public class MainActivity extends Activity {
         final Runnable save = () -> {
             if (type != Entry.MED) { add(kind[0], input.getText().toString(), picked[0]); return; }
             String t = input.getText().toString().trim();
-            t = (t.isEmpty() ? "Lék" : t) + " · " + Meds.dose(frac[0], amount.getText().toString());
+            t = (t.isEmpty() ? "Lék" : t) + " · " + Meds.dose(frac[0], String.valueOf(amount[0]));
             int every = repeat.isChecked() ? Meds.minutes(num(repD), num(repH), num(repM)) : 0;
             addMed(t, picked[0], every);
         };
@@ -597,13 +597,27 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    private void paintPill(TextView t, boolean on) {
+    private void paintSeg(TextView t, boolean on) {
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setCornerRadius(dp(18));
+        g.setCornerRadius(dp(19));
         g.setColor(on ? look.header : 0);
-        g.setStroke(dp(1), on ? look.header : look.sub);
         t.setBackground(g);
         t.setTextColor(on ? (Look.isLight(look.header) ? 0xFF111111 : 0xFFFFFFFF) : look.text);
+    }
+
+    private TextView round(String s, String desc) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(24);
+        t.setGravity(Gravity.CENTER);
+        t.setTextColor(look.text);
+        t.setContentDescription(desc);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setStroke(dp(1), look.sub);
+        t.setBackground(g);
+        t.setLayoutParams(new LinearLayout.LayoutParams(dp(46), dp(46)));
+        return t;
     }
 
     private TextView unitLabel(String s) {
@@ -615,7 +629,7 @@ public class MainActivity extends Activity {
     }
 
     /** Davka (kusy, nebo 1/ a cislo) a opakovani po dnech, hodinach a minutach. */
-    private View medExtras(boolean[] frac, EditText amount, android.widget.CheckBox repeat,
+    private View medExtras(boolean[] frac, int[] amount, android.widget.CheckBox repeat,
                            EditText repD, EditText repH, EditText repM) {
         LinearLayout v = new LinearLayout(this);
         v.setOrientation(LinearLayout.VERTICAL);
@@ -625,46 +639,59 @@ public class MainActivity extends Activity {
         lbl.setPadding(0, dp(8), 0, dp(4));
         v.addView(lbl);
 
-        LinearLayout r1 = new LinearLayout(this);
-        r1.setGravity(Gravity.CENTER_VERTICAL);
-        final TextView ks = pill("Kusy"), part = pill("Část  1/…");
+        // prepinac Kusy | Cast pres celou sirku
+        LinearLayout seg = new LinearLayout(this);
+        android.graphics.drawable.GradientDrawable sb = new android.graphics.drawable.GradientDrawable();
+        sb.setCornerRadius(dp(22));
+        sb.setStroke(dp(1), look.sub);
+        seg.setBackground(sb);
+        seg.setPadding(dp(3), dp(3), dp(3), dp(3));
+        final TextView ks = pill("Kusy"), part = pill("Část (1/…)");
         ks.setContentDescription("Kusy");
         part.setContentDescription("Část");
-        amount.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        amount.setText("1");
-        amount.setSelectAllOnFocus(true);
-        amount.setGravity(Gravity.CENTER);
-        amount.setMinWidth(dp(56));
-        amount.setContentDescription("Počet");
-        amount.setTextColor(look.text);
-        final TextView pre = unitLabel(""), post = unitLabel(" ks");
+        seg.addView(ks, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        seg.addView(part, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        v.addView(seg, new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // − hodnota +
+        LinearLayout step = new LinearLayout(this);
+        step.setGravity(Gravity.CENTER);
+        step.setPadding(0, dp(8), 0, 0);
+        final TextView minus = round("−", "Méně"), plus = round("+", "Více");
+        final TextView val = new TextView(this);
+        val.setTextSize(26);
+        val.setTextColor(look.text);
+        val.setGravity(Gravity.CENTER);
+        val.setMinWidth(dp(110));
+        val.setContentDescription("Dávka");
+        step.addView(minus);
+        step.addView(val);
+        step.addView(plus);
+        v.addView(step, new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         final Runnable paint = () -> {
-            paintPill(ks, !frac[0]);
-            paintPill(part, frac[0]);
-            pre.setText(frac[0] ? "  1 / " : "  ");
-            post.setText(frac[0] ? "" : " ks");
-            amount.setHint(frac[0] ? "4" : "1");
+            paintSeg(ks, !frac[0]);
+            paintSeg(part, frac[0]);
+            val.setText(Meds.dose(frac[0], String.valueOf(amount[0])));
+            minus.setAlpha(amount[0] > (frac[0] ? 2 : 1) ? 1f : 0.35f);
         };
         ks.setOnClickListener(x -> {
-            if (frac[0]) { frac[0] = false; amount.setText("1"); }
+            if (frac[0]) { frac[0] = false; amount[0] = 1; }
             paint.run();
             if (kindChanged != null) kindChanged.run();
         });
         part.setOnClickListener(x -> {
-            if (!frac[0]) { frac[0] = true; amount.setText(""); }
+            if (!frac[0]) { frac[0] = true; amount[0] = 2; }
             paint.run();
-            amount.requestFocus();
             if (kindChanged != null) kindChanged.run();
         });
+        minus.setOnClickListener(x -> {
+            if (amount[0] > (frac[0] ? 2 : 1)) { amount[0]--; paint.run(); if (kindChanged != null) kindChanged.run(); }
+        });
+        plus.setOnClickListener(x -> {
+            if (amount[0] < 99) { amount[0]++; paint.run(); if (kindChanged != null) kindChanged.run(); }
+        });
         paint.run();
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        pl.setMargins(0, 0, dp(6), 0);
-        r1.addView(ks, pl);
-        r1.addView(part, new LinearLayout.LayoutParams(pl));
-        r1.addView(pre);
-        r1.addView(amount);
-        r1.addView(post);
-        v.addView(r1);
 
         repeat.setText("Opakovat a připomenout každých");
         repeat.setTextColor(look.text);
