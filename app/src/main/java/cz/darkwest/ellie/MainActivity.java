@@ -783,15 +783,20 @@ public class MainActivity extends Activity {
                     TextView tTime = new TextView(MainActivity.this);
                     tTime.setTextSize(15 * big);
                     tTime.setTypeface(Typeface.MONOSPACE);
+                    tTime.setFontFeatureSettings("tnum");
                     tTime.setTextColor(look.sub);
+                    // pevna sirka casu a ikonky: vsechno je pod sebou, i kdyz je "11:18" uzsi nez "08:00"
+                    int timeW = (int) Math.ceil(tTime.getPaint().measureText("00:00")) + dp(2);
                     TextView tIcon = new TextView(MainActivity.this);
                     tIcon.setTextSize(19 * big);
-                    tIcon.setPadding(dp(10), 0, dp(10), 0);
+                    tIcon.setGravity(Gravity.CENTER);
                     TextView tText = new TextView(MainActivity.this);
                     tText.setTextSize(16 * big);
                     tText.setTextColor(look.text);
-                    row.addView(tTime);
-                    row.addView(tIcon);
+                    row.addView(tTime, new LinearLayout.LayoutParams(timeW, ViewGroup.LayoutParams.WRAP_CONTENT));
+                    LinearLayout.LayoutParams il = new LinearLayout.LayoutParams((int) (dp(30) * big), ViewGroup.LayoutParams.WRAP_CONTENT);
+                    il.setMargins(dp(8), 0, dp(10), 0);
+                    row.addView(tIcon, il);
                     row.addView(tText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 }
                 row.setTranslationX(0);
