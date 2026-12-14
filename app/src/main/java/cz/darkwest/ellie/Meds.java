@@ -34,7 +34,7 @@ final class Meds {
         Set<String> keys = new HashSet<>();
         for (Entry e : list) keys.add(e.key());
         for (Entry l : lasts(list).values()) {
-            long step = l.rep * 60000L, t = l.time + step;
+            long step = l.rep * 60000L, t = slotAfter(l, l.time);
             if (t > now) continue;
             long stop = l.end > 0 ? Math.min(l.end, now) : now;
             if (t > stop) continue;
@@ -46,6 +46,8 @@ final class Meds {
                 x.rep = l.rep;
                 x.dev = l.dev;
                 x.end = l.end;
+                x.from = l.from;
+                x.pre = l.pre;
                 if (keys.add(x.key())) { list.add(x); changed = true; }
             }
         }
@@ -53,16 +55,25 @@ final class Meds {
         return changed;
     }
 
-    /** Nejblizsi budouci davka ze vsech serii (kvuli budiku), jinak Long.MAX_VALUE. */
-    static long next(List<Entry> list, long now) {
-        long best = Long.MAX_VALUE;
+    /** Prvni davka serie po case after (podle zacatku "from", jinak od posledniho zapisu). */
+    static long slotAfter(Entry l, long after) {
+        long step = Math.max(1, l.rep) * 60000L;
+        long base = l.from > 0 ? l.from : l.time;
+        if (base > after) return base;
+        return base + ((after - base) / step + 1) * step;
+    }
+
+    /** Pristi davka kazde bezici serie (radek jeste neexistuje) – kvuli pripomenuti predem a budiku. */
+    static List<Entry> upcoming(List<Entry> list, long now) {
+        List<Entry> out = new ArrayList<>();
         for (Entry l : lasts(list).values()) {
-            long step = l.rep * 60000L, t = l.time + step;
-            if (t <= now) t += ((now - t) / step + 1) * step;
+            long t = slotAfter(l, Math.max(now, l.time));
             if (l.end > 0 && t > l.end) continue;
-            best = Math.min(best, t);
+            Entry x = new Entry(t, Entry.MED, l.text);
+            x.plan = 1; x.rep = l.rep; x.dev = l.dev; x.end = l.end; x.from = l.from; x.pre = l.pre;
+            out.add(x);
         }
-        return best;
+        return out;
     }
 
     /** Posledni zapis kazde serie (podle textu). */
@@ -86,13 +97,30 @@ final class Meds {
     }
 
     /** Uprava serie: novy text, interval a konec pro vsechny jeji zapisy. */
-    static void update(List<Entry> list, String text, String newText, int rep, long end) {
+    static void update(List<Entry> list, String text, String newText, int rep, long end, long from, int pre) {
         for (Entry e : list)
             if (e.type == Entry.MED && e.rep > 0 && e.text.equals(text)) {
                 e.text = newText;
                 e.rep = rep;
                 e.end = end;
+                e.from = from;
+                e.pre = pre;
             }
+    }
+
+    /** Rozdeli "Nazev · 1/2" na nazev a davku: {nazev, zlomek 0/1, cislo}. */
+    static Object[] split(String text) {
+        int i = text.lastIndexOf(" · ");
+        String name = i >= 0 ? text.substring(0, i) : text, d = i >= 0 ? text.substring(i + 3).trim() : "";
+        String[] uni = {"½", "⅓", "¼", "⅕", "⅙", "⅛"};
+        int[] den = {2, 3, 4, 5, 6, 8};
+        for (int k = 0; k < uni.length; k++) if (d.equals(uni[k])) return new Object[]{name, true, den[k]};
+        try {
+            if (d.startsWith("1/")) return new Object[]{name, true, Integer.parseInt(d.substring(2).trim())};
+            String n = d.replace("ks", "").trim();
+            if (!n.isEmpty()) return new Object[]{name, false, Integer.parseInt(n)};
+        } catch (Exception ignored) { }
+        return new Object[]{i >= 0 && !d.isEmpty() ? text : name, false, 1};
     }
 
     /** Posledni (nejnovejsi) zapis serie tohoto leku, nebo null. */
