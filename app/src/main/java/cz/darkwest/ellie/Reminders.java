@@ -69,7 +69,6 @@ public class Reminders extends BroadcastReceiver {
                 .setContentText(text)
                 .setContentIntent(pi)
                 .setAutoCancel(true);
-        if (quiet && Build.VERSION.SDK_INT >= 29) nb.setSilent(true);
         try { nm.notify(quiet ? 8 : 7, nb.build()); } catch (SecurityException ignored) { }
     }
 
