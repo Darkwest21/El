@@ -54,6 +54,11 @@ public class MedActivity extends Activity {
         chart = new Chart(this);
         root.addView(chart, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
+        List<Long> ts = new java.util.ArrayList<>();
+        for (Entry e : all) if (e.type == Entry.MED) ts.add(e.time);
+        long[] arr = new long[ts.size()];
+        for (int i = 0; i < arr.length; i++) arr[i] = ts.get(i);
+        period.setTimes(arr);
         period.start();
     }
 
