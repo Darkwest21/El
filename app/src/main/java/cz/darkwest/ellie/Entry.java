@@ -23,6 +23,10 @@ public class Entry {
     public String dev = "";
     /** Opakovat jen do tohoto casu (0 = bez konce). */
     public long end;
+    /** Zacatek opakovani (davky jdou od from po rep minutach; 0 = od casu zapisu). */
+    public long from;
+    /** Pripomenout tolik minut pred davkou. */
+    public int pre;
 
     public Entry(long time, int type, String text) {
         this.time = time;

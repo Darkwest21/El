@@ -5,7 +5,13 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 29\n"
+            "Verze 30\n"
+            + "• Okno léku jako dřív: Opakovat a připomenout každých přímo v okně\n"
+            + "• Od se předvyplní časem dávky (jde změnit), Do kdy má čas předvyplněný – vybereš jen den\n"
+            + "• Připomenout předem (hodiny a minuty)\n"
+            + "• 🔁 Nastavené: jen názvy léků, po klepnutí stejné okno s úpravou\n"
+            + "\n"
+            + "Verze 29\n"
             + "• Přehlednější okno léku: nejdřív prášek (název, dávka, čas), opakování až tlačítkem 🔁\n"
             + "• Opakování rychlou volbou (4 h, 6 h, 8 h, 12 h, 1 den, jiné) a do kdy (bez konce, 3/5/7/14 dní, datum)\n"
             + "• Konec opakování přebírá čas z dávky, stačí vybrat den\n"

@@ -48,9 +48,11 @@ public class Reminders extends BroadcastReceiver {
             if (DONE.equals(a)) {
                 Store st = new Store(c, profile);
                 List<Entry> list = st.load();
+                long slot = System.currentTimeMillis();
+                try { slot = Math.max(slot, Long.parseLong(key.substring(0, key.indexOf('|')))); } catch (Exception ignored) { }
+                Meds.extend(list, slot); // podano predem: radek davky vznikne hned
                 for (Entry e : list)
                     if (e.key().equals(key) && e.plan == 1) { e.plan = 2; e.mod = System.currentTimeMillis(); }
-                Meds.extend(list, System.currentTimeMillis());
                 st.save(list);
             } else {
                 setNext(c, profile, key, System.currentTimeMillis() + snoozeMin(c) * 60000L);
@@ -139,7 +141,7 @@ public class Reminders extends BroadcastReceiver {
     private static long next(JSONObject o, int profile, Entry e, long now) {
         String k = id(profile, e.key());
         if (o.has(k)) return o.optLong(k, NEVER);
-        return e.time < now - LATE ? NEVER : e.time;
+        return e.time < now - LATE ? NEVER : e.time - e.pre * 60000L;
     }
 
     /** Ukaze upozorneni na davky, ktere jsou na rade. Vraci true, kdyz ma zaznit zvuk. */
@@ -153,7 +155,9 @@ public class Reminders extends BroadcastReceiver {
             Store st = new Store(c, profile);
             List<Entry> list = st.load();
             if (Meds.extend(list, now + 30000)) st.save(list);
-            for (Entry e : list) {
+            List<Entry> all = new java.util.ArrayList<>(list);
+            all.addAll(Meds.upcoming(list, now + 30000)); // pripomenuti predem (radek jeste neni)
+            for (Entry e : all) {
                 if (e.plan != 1) continue;
                 long t = next(o, profile, e, now);
                 if (t == NEVER || t > now + 30000) continue;
@@ -175,8 +179,9 @@ public class Reminders extends BroadcastReceiver {
         for (Object[] p : Profiles.all(c)) {
             int profile = (Integer) p[0];
             List<Entry> list = new Store(c, profile).load();
-            soonest = Math.min(soonest, Meds.next(list, now)); // dalsi davka opakovani (radek jeste neexistuje)
-            for (Entry e : list) {
+            List<Entry> all = new java.util.ArrayList<>(list);
+            all.addAll(Meds.upcoming(list, now)); // dalsi davky opakovani (radek jeste neexistuje)
+            for (Entry e : all) {
                 if (e.plan != 1) continue;
                 alive.add(id(profile, e.key()));
                 long t = next(o, profile, e, now);
@@ -247,7 +252,7 @@ public class Reminders extends BroadcastReceiver {
         String when = new java.text.SimpleDateFormat("HH:mm", MainActivity.CS).format(new java.util.Date(e.time));
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, quiet ? CH_QUIET : CH) : new Notification.Builder(c);
         nb.setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle((quiet ? "🔔🔇 " : "💊 ") + "Čas na lék" + (profileName != null ? " · " + profileName : ""))
+                .setContentTitle((quiet ? "🔔🔇 " : "💊 ") + (e.time > System.currentTimeMillis() + 60000 ? "Za chvíli lék" : "Čas na lék") + (profileName != null ? " · " + profileName : ""))
                 .setContentText(e.text + "  (" + when + ")")
                 .setContentIntent(pi)
                 .setOnlyAlertOnce(false)

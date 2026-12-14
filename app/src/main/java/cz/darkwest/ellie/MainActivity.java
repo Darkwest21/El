@@ -369,7 +369,8 @@ public class MainActivity extends Activity {
         else if ("notif".equals(screen)) startActivity(new Intent(this, SettingsActivity.class).putExtra("notif", true));
         else if ("medtest".equals(screen)) { // lek zadany zpetne: pred 2 h 5 min, kazdou hodinu
             long t0 = System.currentTimeMillis() - 125 * 60000L;
-            addMed("Doxyhexal · 1/4", t0 - t0 % 60000, 60, 0);
+            MedRep r = new MedRep(); r.from = t0 - t0 % 60000;
+            addMed("Doxyhexal · 1/4", t0 - t0 % 60000, 60, r);
         }
         else if ("profiles".equals(screen)) list.postDelayed(this::profiles, 500);
         else if ("icons".equals(screen)) startActivity(new Intent(this, IconsActivity.class));
@@ -453,46 +454,38 @@ public class MainActivity extends Activity {
         box.addView(input);
         final boolean[] frac = {false};
         final int[] amount = {1};
-        final int[] every = {0};
-        final long[] until = {0};
+        final MedRep mr = new MedRep();
         if (type == Entry.MED) box.addView(medExtras(frac, amount));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.setMargins(0, dp(8), 0, 0);
         box.addView(when, clp);
+        Runnable fromFollows = null;
         if (type == Entry.MED) {
-            final TextView rb = chip();
-            rb.setContentDescription("Opakovat");
-            final Runnable showRep = () -> rb.setText(every[0] == 0 ? "🔁  Opakovat a připomínat…"
-                    : "🔁  každých " + Meds.every(every[0]) + "  ·  do: " + untilText(until[0]));
-            showRep.run();
-            rb.setOnClickListener(v -> {
-                long start = picked[0] < 0 ? System.currentTimeMillis() : picked[0];
-                repeatPicker(null, every[0] == 0 ? 480 : every[0], until[0], start, every[0] > 0, (e2, u2) -> {
-                    every[0] = e2;
-                    until[0] = u2;
-                    showRep.run();
-                    if (kindChanged != null) kindChanged.run();
-                });
-            });
-            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rl.setMargins(0, dp(8), 0, 0);
-            box.addView(rb, rl);
+            mr.from = picked[0] < 0 ? System.currentTimeMillis() : picked[0];
+            fromFollows = repeatSection(box, mr);
         }
+        final Runnable follow = fromFollows;
+        final android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(box);
         final AlertDialog d = new AlertDialog.Builder(this)
                 .setCustomTitle(dialogTitle(type))
-                .setView(box)
+                .setView(type == Entry.MED ? scroll : box)
                 .create();
         final Buttons btn = new Buttons(d, box, null);
         final Runnable save = () -> {
             if (type != Entry.MED) { add(kind[0], input.getText().toString(), picked[0]); return; }
             String t = input.getText().toString().trim();
             t = (t.isEmpty() ? "Lék" : t) + " · " + Meds.dose(frac[0], String.valueOf(amount[0]));
-            addMed(t, picked[0], every[0], until[0]);
+            mr.read();
+            addMed(t, picked[0], mr.on ? mr.rep : 0, mr);
         };
         btn.save.setOnClickListener(v -> { save.run(); d.dismiss(); });
         watch(input, btn);
         kindChanged = btn::dirty;
-        timeChanged = btn::dirty;
+        timeChanged = () -> { // Od opakovani se predvyplnuje z casu davky
+            btn.dirty();
+            if (follow != null) { mr.followDose(picked[0] < 0 ? System.currentTimeMillis() : picked[0]); follow.run(); }
+        };
         input.setOnEditorActionListener((v, actionId, ev) -> {
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 save.run();
@@ -549,7 +542,7 @@ public class MainActivity extends Activity {
     }
 
     /** Lek: zapis podani; s opakovanim doplni propadle davky (k odfajfkovani) a dalsi budouci. */
-    private void addMed(String text, long at, int every, long until) {
+    private void addMed(String text, long at, int every, MedRep mr) {
         long now = System.currentTimeMillis();
         long t = at < 0 ? now : at + now % 60000;
         entries = store.load();
@@ -557,7 +550,9 @@ public class MainActivity extends Activity {
         if (every > 0) {
             Meds.stop(entries, text); // stejny lek: stara serie konci, zacina nova
             first.rep = every;
-            first.end = until;
+            first.end = mr.until;
+            first.pre = mr.pre;
+            if (Math.abs(mr.from - t) >= 60000) first.from = mr.from; // opakovani zacina jinde nez davka
             first.dev = Reminders.dev(this);
             first.plan = t < now - 60000 ? 1 : 2; // zpetne zadana = k odfajfkovani, ted = podano
         }
@@ -596,172 +591,189 @@ public class MainActivity extends Activity {
         return t == 0 ? "bez konce" : new SimpleDateFormat("d. M. HH:mm", CS).format(new Date(t));
     }
 
-    interface RepeatDone { void done(int every, long until); }
+    /** Nastaveni opakovani leku (okno A). */
+    static class MedRep {
+        boolean on;
+        int rep = 480, pre;
+        long from, until;
+        boolean fromSet;
+        EditText d, h, m, ph, pm;
+        android.widget.CheckBox box;
 
-    /** Radek tlacitek se stejnou sirkou (rychla volba). */
-    private LinearLayout chipRow(String[] labels, TextView[] out, int from) {
-        LinearLayout r = new LinearLayout(this);
-        for (int i = 0; i < labels.length; i++) {
-            TextView t = pill(labels[i]);
-            t.setTextSize(15);
-            t.setPadding(dp(4), dp(9), dp(4), dp(9));
-            t.setContentDescription(labels[i]);
-            out[from + i] = t;
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            lp.setMargins(i == 0 ? 0 : dp(3), dp(3), i == labels.length - 1 ? 0 : dp(3), dp(3));
-            r.addView(t, lp);
+        /** Cas davky se zmenil: Od se posune, dokud ho uzivatel sam nezmenil. */
+        void followDose(long t) { if (!fromSet) from = t; }
+
+        void read() {
+            if (box != null) on = box.isChecked();
+            if (d != null) rep = Meds.minutes(num(d), num(h), num(m));
+            if (ph != null) pre = Math.min(num(ph) * 60 + num(pm), 7 * 1440);
+            if (rep <= 0) on = false;
         }
-        return r;
     }
 
     private TextView section(String s) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextColor(look.sub);
-        t.setTextSize(14);
-        t.setPadding(0, dp(12), 0, dp(4));
+        t.setTextSize(13);
+        t.setPadding(0, dp(10), 0, dp(4));
         return t;
     }
 
+    private EditText numBox(int v, String desc) {
+        EditText e = new EditText(this);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        e.setText(String.valueOf(v));
+        e.setSelectAllOnFocus(true);
+        e.setGravity(Gravity.CENTER);
+        e.setMinWidth(dp(52));
+        e.setContentDescription(desc);
+        e.setTextColor(look.text);
+        return e;
+    }
+
+    private LinearLayout pair(View a, View b) {
+        LinearLayout r = new LinearLayout(this);
+        LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        l1.setMargins(0, 0, dp(4), 0);
+        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        l2.setMargins(dp(4), 0, 0, 0);
+        r.addView(a, l1);
+        r.addView(b, l2);
+        return r;
+    }
+
     /**
-     * Krok 2: opakovani. Interval rychlou volbou (nebo jine d/h/min) a do kdy
-     * (bez konce, pocet dni, nebo datum – cas se vezme z davky).
-     * Pri uprave (series != null) jde zmenit i nazev a opakovani ukoncit.
+     * Cast okna leku "Opakovat a pripomenout kazdych" (navrh A): interval, Od
+     * (predvyplneno z casu davky), Do kdy (cas predvyplnen, vybira se den) a
+     * pripomenout predem. Vraci Runnable, ktery prekresli Od po zmene casu davky.
      */
-    private void repeatPicker(Entry series, int every0, long until0, long start, boolean active, RepeatDone done) {
-        final int[] every = {every0};
-        final long[] until = {until0};
-        final long day = 24L * 3600000;
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(4), dp(20), dp(4));
+    private Runnable repeatSection(LinearLayout box, MedRep mr) {
+        final android.widget.CheckBox cb = new android.widget.CheckBox(this);
+        cb.setText("Opakovat a připomenout každých");
+        cb.setTextColor(look.text);
+        cb.setChecked(mr.on);
+        mr.box = cb;
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cl.setMargins(0, dp(10), 0, 0);
+        box.addView(cb, cl);
 
-        final EditText name = new EditText(this);
-        if (series != null) {
-            name.setText(series.text);
-            name.setTextColor(look.text);
-            name.setContentDescription("Název a dávka");
-            box.addView(name);
-        }
+        final LinearLayout sec = new LinearLayout(this);
+        sec.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        mr.d = numBox(mr.rep / 1440, "Dny");
+        mr.h = numBox(mr.rep % 1440 / 60, "Hodiny");
+        mr.m = numBox(mr.rep % 60, "Minuty");
+        r.addView(mr.d); r.addView(unitLabel(" d   "));
+        r.addView(mr.h); r.addView(unitLabel(" h   "));
+        r.addView(mr.m); r.addView(unitLabel(" min"));
+        sec.addView(r);
 
-        // --- kazdych
-        box.addView(section("Připomínat každých"));
-        final int[] mins = {240, 360, 480, 720, 1440, -1};
-        final TextView[] ev = new TextView[6];
-        box.addView(chipRow(new String[]{"4 h", "6 h", "8 h"}, ev, 0));
-        box.addView(chipRow(new String[]{"12 h", "1 den", "Jiné…"}, ev, 3));
-        final LinearLayout custom = new LinearLayout(this);
-        custom.setGravity(Gravity.CENTER);
-        final EditText[] f = {new EditText(this), new EditText(this), new EditText(this)};
-        String[] units = {" d   ", " h   ", " min"}, desc = {"Dny", "Hodiny", "Minuty"};
-        for (int i = 0; i < 3; i++) {
-            f[i].setInputType(InputType.TYPE_CLASS_NUMBER);
-            f[i].setSelectAllOnFocus(true);
-            f[i].setGravity(Gravity.CENTER);
-            f[i].setMinWidth(dp(52));
-            f[i].setContentDescription(desc[i]);
-            f[i].setTextColor(look.text);
-            custom.addView(f[i]);
-            custom.addView(unitLabel(units[i]));
-        }
-        box.addView(custom);
+        sec.addView(section("Od (předvyplněno z času dávky, jde změnit)"));
+        final TextView fromDay = chip(), fromTime = chip();
+        fromDay.setContentDescription("Od den");
+        fromTime.setContentDescription("Od čas");
+        sec.addView(pair(fromDay, fromTime));
 
-        // --- do kdy
-        box.addView(section("Do kdy"));
-        final long[] spans = {0, 3, 5, 7, 14, -1};
-        final TextView[] un = new TextView[6];
-        box.addView(chipRow(new String[]{"Bez konce", "3 dny", "5 dní"}, un, 0));
-        box.addView(chipRow(new String[]{"7 dní", "14 dní", "Datum…"}, un, 3));
+        sec.addView(section("Do kdy (čas předvyplněn, jen vybereš den)"));
+        final TextView toDay = chip(), toTime = chip();
+        toDay.setContentDescription("Do den");
+        toTime.setContentDescription("Do čas");
+        sec.addView(pair(toDay, toTime));
 
-        final TextView info = new TextView(this);
-        info.setTextColor(look.text);
-        info.setTextSize(14);
-        info.setPadding(0, dp(12), 0, 0);
-        box.addView(info);
+        sec.addView(section("Připomenout předem"));
+        LinearLayout pr = new LinearLayout(this);
+        pr.setGravity(Gravity.CENTER_VERTICAL);
+        mr.ph = numBox(mr.pre / 60, "Předem hodiny");
+        mr.pm = numBox(mr.pre % 60, "Předem minuty");
+        pr.addView(mr.ph); pr.addView(unitLabel(" h   "));
+        pr.addView(mr.pm); pr.addView(unitLabel(" min"));
+        sec.addView(pr);
+        box.addView(sec);
 
-        final boolean[] customOn = {true};
-        for (int m : mins) if (m == every0) customOn[0] = false;
         final Runnable paint = () -> {
-            for (int i = 0; i < 6; i++) paintSeg(ev[i], customOn[0] ? i == 5 : mins[i] == every[0]);
-            custom.setVisibility(customOn[0] ? View.VISIBLE : View.GONE);
-            int sel = 5;
-            if (until[0] == 0) sel = 0;
-            else for (int i = 1; i < 5; i++) if (until[0] == start + spans[i] * day) sel = i;
-            for (int i = 0; i < 6; i++) paintSeg(un[i], i == sel);
-            un[5].setText(sel == 5 ? new SimpleDateFormat("d. M.", CS).format(new Date(until[0])) : "Datum…");
-            String when = new SimpleDateFormat("d. M. HH:mm", CS).format(new Date(start));
-            info.setText(every[0] <= 0 ? "Zadej, po jaké době připomínat."
-                    : "Od " + when + " každých " + Meds.every(every[0])
-                    + (until[0] == 0 ? ", bez konce." : ", naposledy do " + untilText(until[0]) + ".")
-                    + "\nŘádek k odfajfkování se objeví, až dávka nastane.");
-        };
-        final android.text.TextWatcher tw = new android.text.TextWatcher() {
-            public void beforeTextChanged(CharSequence a, int b, int c, int d) { }
-            public void onTextChanged(CharSequence a, int b, int c, int d) { }
-            public void afterTextChanged(android.text.Editable e) {
-                if (customOn[0]) { every[0] = Meds.minutes(num(f[0]), num(f[1]), num(f[2])); paint.run(); }
+            fromDay.setText("📅  " + dayLabel(mr.from));
+            fromTime.setText("🕐  " + time(mr.from));
+            if (mr.until == 0) {
+                toDay.setText("⏳  Bez konce");
+                toTime.setText("🕐  " + time(mr.from));
+                toTime.setAlpha(0.45f);
+            } else {
+                toDay.setText("⏳  " + dayLabel(mr.until));
+                toTime.setText("🕐  " + time(mr.until));
+                toTime.setAlpha(1f);
             }
         };
-        f[0].setText(String.valueOf(every0 / 1440));
-        f[1].setText(String.valueOf(every0 % 1440 / 60));
-        f[2].setText(String.valueOf(every0 % 60));
-        for (EditText e : f) e.addTextChangedListener(tw);
-        for (int i = 0; i < 6; i++) {
-            final int k = i;
-            ev[i].setOnClickListener(v -> {
-                if (mins[k] > 0) { customOn[0] = false; every[0] = mins[k]; }
-                else { customOn[0] = true; every[0] = Meds.minutes(num(f[0]), num(f[1]), num(f[2])); f[1].requestFocus(); }
-                paint.run();
-            });
-            un[i].setOnClickListener(v -> {
-                if (spans[k] == 0) { until[0] = 0; paint.run(); return; }
-                if (spans[k] > 0) { until[0] = start + spans[k] * day; paint.run(); return; }
-                final Calendar c = Calendar.getInstance();
-                c.setTimeInMillis(until[0] > 0 ? until[0] : start + 7 * day);
-                DatePickerDialog dp = new DatePickerDialog(this, (dv, y, m, dd) -> {
-                    Calendar s0 = Calendar.getInstance();
-                    s0.setTimeInMillis(start); // cas konce = cas davky
-                    c.set(y, m, dd, s0.get(Calendar.HOUR_OF_DAY), s0.get(Calendar.MINUTE), 59);
-                    until[0] = c.getTimeInMillis();
-                    paint.run();
-                }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
-                dp.getDatePicker().setMinDate(Math.max(System.currentTimeMillis(), start) - 60000);
-                dp.show();
-            });
-        }
+        final Runnable changed = () -> { paint.run(); if (kindChanged != null) kindChanged.run(); };
+        fromDay.setOnClickListener(v -> {
+            Calendar c = Calendar.getInstance();
+            c.setTimeInMillis(mr.from);
+            new DatePickerDialog(this, (dv, y, mo, dd) -> {
+                c.set(y, mo, dd);
+                mr.from = c.getTimeInMillis();
+                mr.fromSet = true;
+                changed.run();
+            }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show();
+        });
+        fromTime.setOnClickListener(v -> {
+            Calendar c = Calendar.getInstance();
+            c.setTimeInMillis(mr.from);
+            new TimePickerDialog(this, (tp, hh, mm) -> {
+                c.set(Calendar.HOUR_OF_DAY, hh);
+                c.set(Calendar.MINUTE, mm);
+                c.set(Calendar.SECOND, 0);
+                c.set(Calendar.MILLISECOND, 0);
+                if (mr.until > 0) { // konec drzi stejny cas jako Od
+                    Calendar u = Calendar.getInstance();
+                    u.setTimeInMillis(mr.until);
+                    u.set(Calendar.HOUR_OF_DAY, hh);
+                    u.set(Calendar.MINUTE, mm);
+                    mr.until = u.getTimeInMillis();
+                }
+                mr.from = c.getTimeInMillis();
+                mr.fromSet = true;
+                changed.run();
+            }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show();
+        });
+        toDay.setOnClickListener(v -> {
+            final Calendar c = Calendar.getInstance();
+            c.setTimeInMillis(mr.until > 0 ? mr.until : mr.from + 7 * 24 * 3600000L);
+            DatePickerDialog dp = new DatePickerDialog(this, (dv, y, mo, dd) -> {
+                Calendar f = Calendar.getInstance();
+                f.setTimeInMillis(mr.until > 0 ? mr.until : mr.from); // cas predvyplneny
+                c.set(y, mo, dd, f.get(Calendar.HOUR_OF_DAY), f.get(Calendar.MINUTE), 0);
+                c.set(Calendar.MILLISECOND, 0);
+                mr.until = c.getTimeInMillis();
+                changed.run();
+            }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
+            dp.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, "Bez konce", (dd2, w) -> { mr.until = 0; changed.run(); });
+            dp.getDatePicker().setMinDate(Math.min(mr.from, System.currentTimeMillis()) - 60000);
+            dp.show();
+        });
+        toTime.setOnClickListener(v -> {
+            if (mr.until == 0) { toDay.performClick(); return; }
+            Calendar c = Calendar.getInstance();
+            c.setTimeInMillis(mr.until);
+            new TimePickerDialog(this, (tp, hh, mm) -> {
+                c.set(Calendar.HOUR_OF_DAY, hh);
+                c.set(Calendar.MINUTE, mm);
+                mr.until = c.getTimeInMillis();
+                changed.run();
+            }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show();
+        });
+        sec.setVisibility(mr.on ? View.VISIBLE : View.GONE);
+        cb.setOnCheckedChangeListener((b, on) -> {
+            sec.setVisibility(on ? View.VISIBLE : View.GONE);
+            if (kindChanged != null) kindChanged.run();
+        });
         paint.run();
+        return paint;
+    }
 
-        android.widget.ScrollView sv = new android.widget.ScrollView(this);
-        sv.addView(box);
-        AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle(series != null ? "🔁  Upravit opakování" : "🔁  Opakování")
-                .setView(sv)
-                .setPositiveButton("Hotovo", (d, w) -> {
-                    if (series == null) { done.done(Math.max(0, every[0]), every[0] > 0 ? until[0] : 0); return; }
-                    String nt = name.getText().toString().trim();
-                    entries = store.load();
-                    if (every[0] <= 0) Meds.stop(entries, series.text);
-                    else Meds.update(entries, series.text, nt.isEmpty() ? series.text : nt, every[0], until[0]);
-                    Meds.extend(entries, System.currentTimeMillis());
-                    store.save(entries);
-                    refresh();
-                    android.widget.Toast.makeText(this, "Opakování uloženo", android.widget.Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton("Zpět", null);
-        if (series != null) b.setNeutralButton("Ukončit", (d, w) -> {
-            entries = store.load();
-            Meds.stop(entries, series.text);
-            store.save(entries);
-            refresh();
-            android.widget.Toast.makeText(this, "Opakování ukončeno", android.widget.Toast.LENGTH_SHORT).show();
-        });
-        else if (active) b.setNeutralButton("Neopakovat", (d, w) -> done.done(0, 0));
-        AlertDialog dlg = b.create();
-        dlg.setOnShowListener(x -> {
-            android.widget.Button n = dlg.getButton(AlertDialog.BUTTON_NEUTRAL);
-            if (n != null) n.setTextColor(0xFFEF5350);
-        });
-        dlg.show();
+    private String dayLabel(long t) {
+        return dayKey(t).equals(dayKey(System.currentTimeMillis())) ? "Dnes"
+                : new SimpleDateFormat("EE d. M.", CS).format(new Date(t));
     }
 
     /** Nadpis okna; u leku vpravo tlacitko pro upravu nastavenych opakovani. */
@@ -792,25 +804,66 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    /** Seznam bezicich opakovani; klepnutim uprava. */
+    /** Nastavena opakovani: jen nazvy (navrh C); klepnutim uprava. */
     private void repeats() {
         final List<Entry> act = Meds.active(store.load(), System.currentTimeMillis());
         if (act.isEmpty()) return;
         String[] items = new String[act.size()];
-        for (int i = 0; i < act.size(); i++) {
-            Entry e = act.get(i);
-            items[i] = e.text + "\n   každých " + Meds.every(e.rep) + " · do: " + untilText(e.end);
-        }
+        for (int i = 0; i < act.size(); i++) items[i] = "💊  " + act.get(i).text;
         new AlertDialog.Builder(this)
-                .setTitle("🔁  Nastavená opakování")
+                .setTitle("Nastavená opakování")
                 .setItems(items, (d, w) -> editRepeat(act.get(w)))
                 .setNegativeButton("Zavřít", null)
                 .show();
     }
 
-    /** Uprava opakovani: nazev a davka, interval, do kdy, nebo ukoncit. */
+    /** Uprava opakovani ve stejnem okne jako pri zadani (navrh A). */
     private void editRepeat(Entry s0) {
-        repeatPicker(s0, s0.rep, s0.end, s0.time, true, null);
+        Object[] sp = Meds.split(s0.text);
+        final EditText input = textField(Entry.MED, (String) sp[0]);
+        final boolean[] frac = {(Boolean) sp[1]};
+        final int[] amount = {(Integer) sp[2]};
+        final MedRep mr = new MedRep();
+        mr.on = true;
+        mr.rep = s0.rep;
+        mr.pre = s0.pre;
+        mr.until = s0.end;
+        mr.from = s0.from > 0 ? s0.from : Meds.slotAfter(s0, Math.max(s0.time, System.currentTimeMillis()));
+        mr.fromSet = true;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(input);
+        box.addView(medExtras(frac, amount));
+        repeatSection(box, mr);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(box);
+        AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("💊  " + s0.text)
+                .setView(sv)
+                .setPositiveButton("Uložit", (d, w) -> {
+                    mr.read();
+                    String n = input.getText().toString().trim();
+                    String nt = (n.isEmpty() ? "Lék" : n) + " · " + Meds.dose(frac[0], String.valueOf(amount[0]));
+                    entries = store.load();
+                    if (!mr.on) Meds.stop(entries, s0.text);
+                    else Meds.update(entries, s0.text, nt, mr.rep, mr.until, mr.from, mr.pre);
+                    Meds.extend(entries, System.currentTimeMillis());
+                    store.save(entries);
+                    refresh();
+                    android.widget.Toast.makeText(this, mr.on ? "Opakování uloženo" : "Opakování ukončeno", android.widget.Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Zrušit", null)
+                .setNeutralButton("Ukončit", (d, w) -> {
+                    entries = store.load();
+                    Meds.stop(entries, s0.text);
+                    store.save(entries);
+                    refresh();
+                    android.widget.Toast.makeText(this, "Opakování ukončeno", android.widget.Toast.LENGTH_SHORT).show();
+                })
+                .create();
+        dlg.setOnShowListener(x -> dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(0xFFEF5350));
+        dlg.show();
     }
 
     /** Smazani davky opakovaneho leku: jen tuto, nebo ukoncit cele opakovani. */
