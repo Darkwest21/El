@@ -240,14 +240,14 @@ public class FoodActivity extends Activity {
             Paint yl = new Paint(label); yl.setTextAlign(Paint.Align.RIGHT);
             String widest = (long) top_ + "";
             left = yl.measureText(widest) + 10 * d;
-            right = getWidth() - 4 * d; top = 10 * d; bottom = getHeight() - 26 * d;
+            right = getWidth() - 4 * d; top = 24 * d; bottom = getHeight() - 26 * d;
             for (double v = 0; v <= top_ + 0.1; v += st) {
                 float y = (float) (bottom - (bottom - top) * v / top_);
                 c.drawLine(left, y, right, y, grid);
                 c.drawText(String.valueOf((long) v), left - 6 * d, y + 4 * d, yl);
             }
             Paint unit = new Paint(yl); unit.setTextAlign(Paint.Align.LEFT);
-            c.drawText("ml", 0, top - 0 * d + 2 * d, unit);
+            c.drawText("ml", 0, 11 * d, unit);
             slot = (right - left) / n;
             float w = Math.max(2 * d, Math.min(slot * 0.72f, 44 * d));
             // vybrany den - podklad
