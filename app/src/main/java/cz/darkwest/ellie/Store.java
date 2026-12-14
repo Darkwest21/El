@@ -78,7 +78,7 @@ public class Store {
                     keep.add(e.key());
                     Entry c = old.get(e.key());
                     if (c == null) e.mod = Math.max(e.mod, now);
-                    else if (!c.text.equals(e.text) || c.plan != e.plan || c.rep != e.rep) e.mod = now;
+                    else if (!c.text.equals(e.text) || c.plan != e.plan || c.rep != e.rep || c.end != e.end) e.mod = now;
                     else e.mod = Math.max(e.mod, c.mod);
                 }
                 java.util.Map<String, Long> dead = readTombs();
@@ -269,6 +269,7 @@ public class Store {
                 e.plan = o.optInt("p", 0);
                 e.rep = o.optInt("r", 0);
                 e.dev = o.optString("d", "");
+                e.end = o.optLong("e", 0);
                 list.add(e);
             }
             return list;
@@ -289,6 +290,7 @@ public class Store {
                 if (e.plan != 0) o.put("p", e.plan);
                 if (e.rep != 0) o.put("r", e.rep);
                 if (!e.dev.isEmpty()) o.put("d", e.dev);
+                if (e.end != 0) o.put("e", e.end);
                 arr.put(o);
             }
         } catch (Exception ignored) { }

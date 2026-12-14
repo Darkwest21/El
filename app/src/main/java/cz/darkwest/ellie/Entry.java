@@ -21,6 +21,8 @@ public class Entry {
     public int rep;
     /** Telefon, ktery pripominku vytvoril (na ostatnich je ticha). */
     public String dev = "";
+    /** Opakovat jen do tohoto casu (0 = bez konce). */
+    public long end;
 
     public Entry(long time, int type, String text) {
         this.time = time;

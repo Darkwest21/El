@@ -152,7 +152,7 @@ public class Reminders extends BroadcastReceiver {
             int profile = (Integer) p[0];
             Store st = new Store(c, profile);
             List<Entry> list = st.load();
-            if (Meds.extend(list, now)) st.save(list);
+            if (Meds.extend(list, now + 30000)) st.save(list);
             for (Entry e : list) {
                 if (e.plan != 1) continue;
                 long t = next(o, profile, e, now);
@@ -174,7 +174,9 @@ public class Reminders extends BroadcastReceiver {
         Set<String> alive = new HashSet<>();
         for (Object[] p : Profiles.all(c)) {
             int profile = (Integer) p[0];
-            for (Entry e : new Store(c, profile).load()) {
+            List<Entry> list = new Store(c, profile).load();
+            soonest = Math.min(soonest, Meds.next(list, now)); // dalsi davka opakovani (radek jeste neexistuje)
+            for (Entry e : list) {
                 if (e.plan != 1) continue;
                 alive.add(id(profile, e.key()));
                 long t = next(o, profile, e, now);
