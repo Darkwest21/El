@@ -236,17 +236,19 @@ public class MainActivity extends Activity {
     }
 
     private void settings() {
-        String[] items = {"Zkontrolovat aktualizace", "🌡️ Graf teploty", "Ikonky dole…",
+        String[] items = {"Zkontrolovat aktualizace", "🍼 Graf jídla", "🌡️ Graf teploty", "📥 Importovat poznámky", "Ikonky dole…",
                 (Look.night(this) ? "Noční režim: zapnutý" : "Noční režim: vypnutý"),
                 "Vzhled: " + Look.NAMES[Look.index(this)], "Obnovit zápisy ze zálohy"};
         new AlertDialog.Builder(this)
                 .setTitle("Nastavení · verze " + BuildConfig.VERSION_NAME)
                 .setItems(items, (d, which) -> {
                     if (which == 0) UpdateFlow.checkLoud(this);
-                    else if (which == 1) startActivity(new Intent(this, TempActivity.class));
-                    else if (which == 2) chooseIcons();
-                    else if (which == 3) { Look.setNight(this, !Look.night(this)); recreate(); }
-                    else if (which == 4) startActivity(new Intent(this, LookActivity.class));
+                    else if (which == 1) startActivity(new Intent(this, FoodActivity.class));
+                    else if (which == 2) startActivity(new Intent(this, TempActivity.class));
+                    else if (which == 3) startActivity(new Intent(this, ImportActivity.class));
+                    else if (which == 4) chooseIcons();
+                    else if (which == 5) { Look.setNight(this, !Look.night(this)); recreate(); }
+                    else if (which == 6) startActivity(new Intent(this, LookActivity.class));
                     else restore();
                 })
                 .setNegativeButton("Zavřít", null)
@@ -345,6 +347,8 @@ public class MainActivity extends Activity {
         else if ("new".equals(screen)) list.post(() -> write(0, null));
         else if ("edit".equals(screen)) list.postDelayed(() -> { if (entries != null && !entries.isEmpty()) edit(entries.get(entries.size() - 1)); }, 500);
         else if ("settings".equals(screen)) list.post(this::settings);
+        else if ("food".equals(screen)) startActivity(new Intent(this, FoodActivity.class));
+        else if ("import".equals(screen)) startActivity(new Intent(this, ImportActivity.class).putExtra("demo", true));
         else if ("temp".equals(screen)) startActivity(new Intent(this, TempActivity.class));
         else if ("icons".equals(screen)) list.post(this::chooseIcons);
     }

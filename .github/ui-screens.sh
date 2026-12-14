@@ -28,6 +28,27 @@ start --ei look 0 --es screen icons; shot 12_vyber_ikonek
 start --ei look 0 --ez extras true; shot 13_vsechny_ikonky
 start --ei look 0 --ez night true; shot 14_nocni_rezim
 start --ez night false --ez extras false --ei look 0; sleep 2
+start --ei look 0 --es screen food; shot 16_graf_jidla
+# import: vzorek poznamek do soukrome slozky aplikace (debug)
+adb push .github/import-sample.txt /data/local/tmp/import.txt
+adb shell "run-as cz.darkwest.ellie mkdir -p files"
+adb shell "cat /data/local/tmp/import.txt | run-as cz.darkwest.ellie sh -c 'cat > files/import.txt'"
+adb shell "run-as cz.darkwest.ellie ls -la files" 
+start --ei look 0 --es screen import; sleep 2; shot 17_import_nahled
+adb shell input swipe 540 1800 540 500 300; shot 18_import_nahled_dole
+# klepnout na Importovat
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
+XY=$(python3 -c "
+import re
+x=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
+m=re.search(r'text=\"Importovat [^\"]*\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',x)
+print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2) if m else print('')")
+echo "importovat -> $XY"
+[ -n "$XY" ] && adb shell input tap $XY
+sleep 3; shot 19_po_importu
+start --ei look 0 --es screen food; shot 20_graf_jidla_po_importu
+start --ei look 0 --es screen temp; shot 21_graf_teploty_po_importu
+start --ei look 0
 # smazani tahem: najde radek "hodně" a odtahne ho doleva
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
 Y=$(python3 -c "

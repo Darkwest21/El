@@ -5,7 +5,12 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 9\n"
+            "Verze 10\n"
+            + "• Import poznámek (⚙ → Importovat poznámky): čte česky i rusky, latinku i azbuku, i s překlepy; před uložením ukáže náhled\n"
+            + "• Graf jídla (⚙ → Graf jídla): mléko a příkrm po dnech, období 3, 7, 14 nebo 30 dní, pod sloupci počet krmení\n"
+            + "• Nová ikonka 🧷 Přebalení\n"
+            + "\n"
+            + "Verze 9\n"
             + "• Po klepnutí na 🍼 jde vybrat Mléko nebo Příkrm 🥣 (jde změnit i v úpravě záznamu)\n"
             + "• V nadpisu dne jsou součty zvlášť: 🍼 mléko v ml a 🥣 příkrm\n"
             + "\n"
