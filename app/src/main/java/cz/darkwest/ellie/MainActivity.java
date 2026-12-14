@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -59,7 +60,8 @@ public class MainActivity extends Activity {
         if (BuildConfig.DEBUG && getIntent().hasExtra("look")) Look.set(this, getIntent().getIntExtra("look", 0));
         if (BuildConfig.DEBUG && getIntent().hasExtra("night")) Look.setNight(this, getIntent().getBooleanExtra("night", false));
         if (BuildConfig.DEBUG && getIntent().hasExtra("extras"))
-            for (int t : Entry.EXTRAS) Look.prefs(this).edit().putBoolean("extra_" + t, getIntent().getBooleanExtra("extras", false)).commit();
+            Bar.save(this, getIntent().getBooleanExtra("extras", false)
+                    ? java.util.Arrays.asList(0, 8, 1, 9, 2, 4, 6, 3) : java.util.Arrays.asList(0, 1, 2, 3));
         Look.apply(this);
         super.onCreate(state);
         look = Look.get(this);
@@ -141,6 +143,7 @@ public class MainActivity extends Activity {
             b.setTextSize((barTypes().size() > 5 ? 24 : 30) * big);
             b.setPadding(0, dp(night ? 18 : 10), 0, dp(night ? 18 : 10));
             b.setOnClickListener(v -> write(type, null));
+            b.setOnLongClickListener(v -> { startActivity(new Intent(this, IconsActivity.class)); return true; });
             bar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
         root.addView(bar);
@@ -173,12 +176,7 @@ public class MainActivity extends Activity {
     /** Ikonky dole: zakladni, zapnute volitelne a nakonec poznamka. */
     private List<Integer> barTypes() { return barTypes(this); }
 
-    static List<Integer> barTypes(android.content.Context c) {
-        List<Integer> t = new ArrayList<>(java.util.Arrays.asList(0, 1, 2));
-        for (int x : Entry.EXTRAS) if (Look.prefs(c).getBoolean("extra_" + x, false)) t.add(x);
-        t.add(3);
-        return t;
-    }
+    static List<Integer> barTypes(android.content.Context c) { return Bar.get(c); }
 
     /** Nahore: jak dlouho od posledniho krmeni (lahvicka nebo kojeni). */
     private void updateSince() {
@@ -220,8 +218,9 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, 3, 0, Look.night(this) ? "\u2600\uFE0F" : "\uD83C\uDF19")
-                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        MenuItem n = menu.add(0, 3, 0, Look.night(this) ? "Denní režim" : "Noční režim");
+        n.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        n.setActionView(nightButton());
         menu.add(0, 2, 0, "\u2699\uFE0F")
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         menu.add(0, 1, 1, "O aplikaci").setIcon(android.R.drawable.ic_menu_info_details)
@@ -235,6 +234,31 @@ public class MainActivity extends Activity {
         if (item.getItemId() == 2) { settings(); return true; }
         if (item.getItemId() == 3) { Look.setNight(this, !Look.night(this)); recreate(); return true; }
         return super.onOptionsItemSelected(item);
+    }
+
+    /** Velke tlacitko nocniho rezimu. V noci jasne slunce na zlutem kruhu, aby slo najit i za ostreho svetla. */
+    private View nightButton() {
+        boolean night = Look.night(this);
+        TextView b = new TextView(this);
+        b.setText(night ? "\u2600\uFE0F" : "\uD83C\uDF19");
+        b.setTextSize(night ? 30 : 26);
+        b.setGravity(Gravity.CENTER);
+        b.setContentDescription(night ? "Denní režim" : "Noční režim");
+        int size = dp(night ? 52 : 48);
+        if (night) {
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            g.setColor(0xFFFFE04A);
+            g.setStroke(dp(3), 0xFFFFFFFF);
+            b.setBackground(g);
+        }
+        b.setLayoutParams(new ViewGroup.LayoutParams(size, size));
+        b.setOnClickListener(v -> { Look.setNight(this, !Look.night(this)); recreate(); });
+        FrameLayout f = new FrameLayout(this);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.CENTER);
+        lp.setMargins(dp(4), 0, dp(4), 0);
+        f.addView(b, lp);
+        return f;
     }
 
     private void settings() {
@@ -269,6 +293,9 @@ public class MainActivity extends Activity {
             store.save(d);
         }
         String screen = i.getStringExtra("screen");
+        // jen jednou: po recreate() se uz znovu neotevira ani neprepisuje demo
+        i.removeExtra("screen");
+        i.removeExtra("demo");
         if ("look".equals(screen)) startActivity(new Intent(this, LookActivity.class));
         else if ("info".equals(screen)) startActivity(new Intent(this, InfoActivity.class));
         else if ("bug".equals(screen)) startActivity(new Intent(this, InfoActivity.class).putExtra("bug", true));
@@ -278,7 +305,8 @@ public class MainActivity extends Activity {
         else if ("food".equals(screen)) startActivity(new Intent(this, FoodActivity.class));
         else if ("import".equals(screen)) startActivity(new Intent(this, ImportActivity.class).putExtra("demo", true));
         else if ("temp".equals(screen)) startActivity(new Intent(this, TempActivity.class));
-        else if ("icons".equals(screen)) startActivity(new Intent(this, SettingsActivity.class).putExtra("icons", true));
+        else if ("med".equals(screen)) startActivity(new Intent(this, MedActivity.class));
+        else if ("icons".equals(screen)) startActivity(new Intent(this, IconsActivity.class));
     }
 
     /** Hned po pulnoci znovu sestavi seznam, aby se objevil nadpis noveho dne. */
@@ -478,8 +506,17 @@ public class MainActivity extends Activity {
                 if (u != null) solidUnit.put(k, u);
             }
         }
+        // nejnovejsi nahore: dnesek prvni, v ramci dne od posledniho zapisu
+        long now = System.currentTimeMillis();
         String lastDay = null;
-        for (Entry e : entries) {
+        boolean todayHas = false;
+        for (Entry e : entries) if (dayKey(e.time).equals(dayKey(now))) { todayHas = true; break; }
+        if (!todayHas) {
+            rows.add(dayTitle(now));
+            rows.add(entries.isEmpty() ? "·Klepni dole na ikonku a napiš záznam." : "·Dnes zatím nic.");
+        }
+        for (int idx = entries.size() - 1; idx >= 0; idx--) {
+            Entry e = entries.get(idx);
             String day = dayKey(e.time);
             if (!day.equals(lastDay)) {
                 String title = dayTitle(e.time);
@@ -493,11 +530,6 @@ public class MainActivity extends Activity {
                 lastDay = day;
             }
             rows.add(e);
-        }
-        long now = System.currentTimeMillis();
-        if (!dayKey(now).equals(lastDay)) {
-            rows.add(dayTitle(now));
-            rows.add(entries.isEmpty() ? "·Klepni dole na ikonku a napiš záznam." : "·Dnes zatím nic.");
         }
         adapter.notifyDataSetChanged();
         updateSince();
@@ -531,7 +563,7 @@ public class MainActivity extends Activity {
     }
 
     private void scrollToEnd() {
-        list.post(() -> list.setSelection(adapter.getCount() - 1));
+        list.post(() -> list.setSelection(0)); // nejnovejsi jsou nahore
     }
 
     static String dayKey(long t) {

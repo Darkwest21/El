@@ -21,11 +21,9 @@ import java.util.List;
 
 /** Graf jidla po dnech za zvolene obdobi: mleko a prikrm zvlast, pod tim pocet krmeni. */
 public class FoodActivity extends Activity {
-    static final int[] RANGES = {3, 7, 14, 30};
     static final int MILK_COLOR = 0xFF64B5F6, SOLID_COLOR = 0xFFFFB74D;
 
     private Look look;
-    private LinearLayout chips;
     private TextView summary;
     private Chart chart;
     private List<Entry> all;
@@ -46,9 +44,8 @@ public class FoodActivity extends Activity {
         root.setBackgroundColor(look.bg);
         root.setPadding(dp(16), dp(12), dp(16), dp(16));
 
-        chips = new LinearLayout(this);
-        chips.setOrientation(LinearLayout.HORIZONTAL);
-        root.addView(chips);
+        Period period = new Period(this, look, "food", this::show);
+        root.addView(period.view);
 
         summary = new TextView(this);
         summary.setTextColor(look.text);
@@ -59,35 +56,12 @@ public class FoodActivity extends Activity {
         chart = new Chart(this);
         root.addView(chart, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
-        show(Look.prefs(this).getInt("food_days", 7));
+        period.start();
     }
 
-    private void show(int days) {
-        Look.prefs(this).edit().putInt("food_days", days).apply();
-        chips.removeAllViews();
-        for (int r : RANGES) {
-            TextView t = new TextView(this);
-            t.setText(r + " dní");
-            t.setTextSize(14);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(dp(4), dp(8), dp(4), dp(8));
-            boolean on = r == days;
-            GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(dp(18));
-            g.setColor(on ? look.header : look.card);
-            g.setStroke(dp(1), on ? look.header : look.divider);
-            t.setBackground(g);
-            t.setTextColor(on ? (Look.isLight(look.header) ? 0xFF111111 : 0xFFFFFFFF) : look.text);
-            t.setOnClickListener(v -> show(r));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            lp.setMargins(dp(3), 0, dp(3), 0);
-            chips.addView(t, lp);
-        }
-
+    private void show(long t0, int days) {
         Calendar from = Calendar.getInstance();
-        from.add(Calendar.DAY_OF_YEAR, -(days - 1));
-        from.set(Calendar.HOUR_OF_DAY, 0); from.set(Calendar.MINUTE, 0);
-        from.set(Calendar.SECOND, 0); from.set(Calendar.MILLISECOND, 0);
+        from.setTimeInMillis(t0);
         double[] milk = new double[days], solid = new double[days];
         int[] feeds = new int[days];
         for (Entry e : all) {
@@ -106,7 +80,7 @@ public class FoodActivity extends Activity {
         }
         used = Math.max(used, 1);
         summary.setText(String.format(MainActivity.CS,
-                "Průměr na den: 🍼 mléko %s · 🥣 příkrm %s · krmení %.1f×",
+                "Průměr za den: 🍼 mléko %s · 🥣 příkrm %s · krmení %.1f×",
                 MainActivity.formatMl(sm / used), MainActivity.formatNum(Math.round(ss / used)), sf / (double) used));
         chart.set(from.getTimeInMillis(), milk, solid, feeds);
     }

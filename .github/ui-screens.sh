@@ -26,19 +26,32 @@ start --ei look 0 --es screen info; shot 09_info
 start --ei look 0 --es screen bug; shot 10_hlaseni_chyby
 start --ei look 0 --es screen temp; shot 11_graf_teploty
 start --ei look 0 --es screen icons; shot 12_vyber_ikonek
+# presunout posledni radek nahoru dlouhym tazenim
+adb shell input draganddrop 540 1500 540 500 1500 || adb shell input swipe 540 1500 540 500 2500
+sleep 1; shot 12b_ikonky_presun
 start --ei look 0 --ez extras true; shot 13_vsechny_ikonky
 start --ei look 0 --ez night true; shot 14_nocni_rezim
 start --ei look 0 --ez night true --es screen settings; shot 14b_nastaveni_nocni
 start --ez night false --ez extras false --ei look 0; sleep 2
 start --ei look 0 --es screen food; shot 16_graf_jidla
+tapt() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
+  XY=$(python3 -c "
+import re,sys
+x=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
+m=re.search(r'(?:text|content-desc)=\"'+sys.argv[1]+r'\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',x,re.I)
+print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2) if m else print('')" "$1")
+  echo "tap $1 -> $XY"; [ -n "$XY" ] && adb shell input tap $XY; }
+tapt "Měsíc"; sleep 1; shot 16b_graf_jidla_mesic
+tapt "Předchozí"; sleep 1; shot 16c_graf_jidla_minuly_mesic
 # import: vzorek poznamek do soukrome slozky aplikace (debug)
 adb push .github/import-sample.txt /data/local/tmp/import.txt
 adb shell "run-as cz.darkwest.ellie mkdir -p files"
 adb shell "cat /data/local/tmp/import.txt | run-as cz.darkwest.ellie sh -c 'cat > files/import.txt'"
 adb shell "run-as cz.darkwest.ellie ls -la files" 
 start --ei look 0 --es screen import; sleep 2; shot 17_import_nahled
-adb shell input swipe 540 1800 540 500 300; shot 18_import_nahled_dole
-# klepnout na Importovat
+sleep 2; for k in 1 2 3; do adb shell input swipe 540 2000 540 400 500; sleep 1; done; shot 18_import_nahled_dole
+# klepnout na Importovat (az se posouvani zastavi)
+sleep 3
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
 XY=$(python3 -c "
 import re
@@ -47,9 +60,22 @@ m=re.search(r'text=\"Importovat [^\"]*\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d
 print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2) if m else print('')")
 echo "importovat -> $XY"
 [ -n "$XY" ] && adb shell input tap $XY
-sleep 3; shot 19_po_importu
+sleep 3
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
+if grep -q 'text="Importovat ' /tmp/ui.xml; then echo "import znovu"; adb shell input tap $XY; sleep 3; fi
+adb shell dumpsys activity activities | grep -i "mResumedActivity\|topResumed" | head -3
+shot 19_po_importu
 start --ei look 0 --es screen food; shot 20_graf_jidla_po_importu
 start --ei look 0 --es screen temp; shot 21_graf_teploty_po_importu
+tapt "Měsíc"; sleep 1; tapt "Předchozí"; sleep 1; shot 22_teplota_minuly_mesic
+start --ei look 0 --es screen med; shot 23_graf_leku
+tapt "Měsíc"; sleep 1; shot 23b_graf_leku_mesic
+for k in 1 2 3; do tapt "Předchozí"; sleep 1; done; shot 23c_graf_leku_zari
+# smazat vse: jen ukazat oba dotazy, pak "Ne"
+start --ei look 0 --es screen settings; sleep 1
+tapt "Smazat všechny zápisy"; sleep 1; shot 24_smazat_dotaz
+tapt "Ano"; sleep 1; shot 25_smazat_opravdu
+tapt "Ne"; sleep 1
 start --ei look 0
 # smazani tahem: najde radek "hodně" a odtahne ho doleva
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml

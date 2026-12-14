@@ -21,7 +21,11 @@ import java.util.List;
 
 /** Graf teploty z zapisu s teplomerem za posledni dny. */
 public class TempActivity extends Activity {
-    static final int DAYS = 5;
+
+    private Look look;
+    private TextView info;
+    private Chart chart;
+    private List<Entry> all;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -29,45 +33,48 @@ public class TempActivity extends Activity {
         super.onCreate(state);
         if (getActionBar() != null) {
             getActionBar().setDisplayHomeAsUpEnabled(true);
-            getActionBar().setTitle("🌡️ Teplota · " + DAYS + " dní");
+            getActionBar().setTitle("🌡️ Teplota");
         }
-        Look look = Look.get(this);
-
-        Calendar from = Calendar.getInstance();
-        from.add(Calendar.DAY_OF_YEAR, -(DAYS - 1));
-        from.set(Calendar.HOUR_OF_DAY, 0); from.set(Calendar.MINUTE, 0);
-        from.set(Calendar.SECOND, 0); from.set(Calendar.MILLISECOND, 0);
-        long t0 = from.getTimeInMillis();
-
-        List<long[]> pts = new ArrayList<>(); // {cas, teplota*100}
-        for (Entry e : new Store(this).load()) {
-            if (e.type != 2 || e.time < t0) continue;
-            double v = MainActivity.number(e.text);
-            if (v >= 34 && v <= 43) pts.add(new long[]{e.time, Math.round(v * 100)});
-        }
+        look = Look.get(this);
+        all = new Store(this).load();
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(look.bg);
         int p = dp(16);
-        root.setPadding(p, p, p, p);
-
-        TextView info = new TextView(this);
+        root.setPadding(p, dp(12), p, p);
+        Period period = new Period(this, look, "temp", this::show);
+        root.addView(period.view);
+        info = new TextView(this);
         info.setTextColor(look.sub);
         info.setTextSize(14);
+        info.setPadding(0, dp(10), 0, dp(4));
+        root.addView(info);
+        chart = new Chart(this, look);
+        root.addView(chart, new LinearLayout.LayoutParams(-1, 0, 1f));
+        setContentView(root);
+        period.start();
+    }
+
+    private void show(long t0, int days) {
+        long t1 = t0 + days * 24L * 3600 * 1000;
+        List<long[]> pts = new ArrayList<>(); // {cas, teplota*100}
+        for (Entry e : all) {
+            if (e.type != 2 || e.time < t0 || e.time >= t1) continue;
+            double v = MainActivity.number(e.text);
+            if (v >= 34 && v <= 43) pts.add(new long[]{e.time, Math.round(v * 100)});
+        }
         if (pts.isEmpty()) {
-            info.setText("Za posledních " + DAYS + " dní není žádná teplota s číslem.\nZapiš ji přes 🌡️, třeba „37,8“.");
+            info.setText("V tomto období není žádná teplota s číslem.");
         } else {
             long max = 0;
             long[] last = pts.get(pts.size() - 1);
             for (long[] q : pts) max = Math.max(max, q[1]);
             info.setText(String.format(MainActivity.CS, "Poslední: %.1f °C (%s %s)    Nejvyšší: %.1f °C",
-                    last[1] / 100.0, MainActivity.dayTitle(last[0]).replace("Dnes · ", "dnes ").replaceAll(" ·.*", ""),
+                    last[1] / 100.0, new SimpleDateFormat("d. M.", MainActivity.CS).format(new Date(last[0])),
                     MainActivity.time(last[0]), max / 100.0));
         }
-        root.addView(info);
-        root.addView(new Chart(this, look, pts, t0), new LinearLayout.LayoutParams(-1, 0, 1f));
-        setContentView(root);
+        chart.set(pts, t0, days);
     }
 
     @Override
@@ -81,13 +88,18 @@ public class TempActivity extends Activity {
     }
 
     static class Chart extends View {
-        final Look look; final List<long[]> pts; final long t0;
+        final Look look; List<long[]> pts = new ArrayList<>(); long t0; int days = 7;
         final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), dot = new Paint(Paint.ANTI_ALIAS_FLAG),
                 grid = new Paint(), label = new Paint(Paint.ANTI_ALIAS_FLAG), fever = new Paint();
 
-        Chart(Context c, Look look, List<long[]> pts, long t0) {
+        void set(List<long[]> pts, long t0, int days) {
+            this.pts = pts; this.t0 = t0; this.days = days;
+            invalidate();
+        }
+
+        Chart(Context c, Look look) {
             super(c);
-            this.look = look; this.pts = pts; this.t0 = t0;
+            this.look = look;
             float d = c.getResources().getDisplayMetrics().density;
             line.setColor(0xFFFF8A65); line.setStrokeWidth(3 * d); line.setStyle(Paint.Style.STROKE);
             dot.setColor(0xFFFF8A65);
@@ -103,7 +115,7 @@ public class TempActivity extends Activity {
             float left = 40 * d, top = 16 * d, right = getWidth() - 8 * d, bottom = getHeight() - 28 * d;
             double lo = 36.0, hi = 39.0;
             for (long[] q : pts) { lo = Math.min(lo, Math.floor(q[1] / 100.0)); hi = Math.max(hi, Math.ceil(q[1] / 100.0)); }
-            long span = DAYS * 24L * 3600 * 1000;
+            long span = days * 24L * 3600 * 1000;
             // vodorovne cary po 0,5 °C
             for (double v = lo; v <= hi + 0.001; v += 0.5) {
                 float y = (float) (bottom - (v - lo) / (hi - lo) * (bottom - top));
@@ -116,11 +128,12 @@ public class TempActivity extends Activity {
             c.drawPath(fp, fever);
             // dny
             SimpleDateFormat f = new SimpleDateFormat("d. M.", MainActivity.CS);
-            for (int i = 0; i < DAYS; i++) {
-                float x = left + (right - left) * i / DAYS;
-                c.drawLine(x, top, x, bottom, grid);
+            for (int i = 0; i < days; i++) {
+                float x = left + (right - left) * i / days;
+                boolean lab = days <= 7 || i % 5 == 0;
+                if (lab) c.drawLine(x, top, x, bottom, grid);
                 Calendar cal = Calendar.getInstance(); cal.setTimeInMillis(t0); cal.add(Calendar.DAY_OF_YEAR, i);
-                c.drawText(f.format(new Date(cal.getTimeInMillis())), x + 4 * d, bottom + 18 * d, label);
+                if (lab) c.drawText((days <= 7 ? new SimpleDateFormat("EE d.", MainActivity.CS) : f).format(new Date(cal.getTimeInMillis())), x + 4 * d, bottom + 18 * d, label);
             }
             if (pts.isEmpty()) return;
             Path path = new Path();

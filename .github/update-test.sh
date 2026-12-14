@@ -57,7 +57,12 @@ clear_dialogs
 adb install old.apk || exit 1
 adb shell am start -W -n $PKG/.MainActivity
 shot u1_stara_verze
-tap "Lahvička"; sleep 2
+# okno pro zapis se nekdy hned po spusteni neotevre: zkusit znovu
+for k in 1 2 3; do
+  sleep 3
+  tap "Lahvička"; sleep 3
+  has "Uložit" && break
+done
 adb shell input text "123ml-test"
 sleep 1
 tap "Uložit"; sleep 2
