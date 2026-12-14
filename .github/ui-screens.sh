@@ -70,6 +70,7 @@ start --ei look 0 --es screen temp; shot 21_graf_teploty_po_importu
 tapt "Měsíc"; sleep 1; tapt "Předchozí"; sleep 1; shot 22_teplota_minuly_mesic
 start --ei look 0 --es screen med; shot 23_graf_leku
 tapt "Měsíc"; sleep 1; shot 23b_graf_leku_mesic
+for k in 1 2 3; do tapt "Předchozí"; sleep 1; done; shot 23c_graf_leku_zari
 # smazat vse: jen ukazat oba dotazy, pak "Ne"
 start --ei look 0 --es screen settings; sleep 1
 tapt "Smazat všechny zápisy"; sleep 1; shot 24_smazat_dotaz
