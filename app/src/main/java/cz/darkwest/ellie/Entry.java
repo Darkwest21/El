@@ -13,12 +13,18 @@ public class Entry {
     public long time;
     public int type;
     public String text;
+    /** Kdy byl zapis naposledy zmenen (kvuli synchronizaci); u starych zapisu = time. */
+    public long mod;
 
     public Entry(long time, int type, String text) {
         this.time = time;
         this.type = type;
         this.text = text;
+        this.mod = time;
     }
+
+    /** Totoznost zapisu pro synchronizaci: cas + typ. */
+    public String key() { return time + "|" + type; }
 
     public String icon() {
         return type >= 0 && type < ICONS.length ? ICONS[type] : "•";

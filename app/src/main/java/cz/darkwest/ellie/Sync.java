@@ -1,0 +1,354 @@
+package cz.darkwest.ellie;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.nsd.NsdManager;
+import android.net.nsd.NsdServiceInfo;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Base64;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.Map;
+
+import javax.crypto.Cipher;
+import javax.crypto.Mac;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.SecretKeySpec;
+
+/**
+ * Synchronizace zapisu mezi dvema telefony na stejne Wi-Fi, bez internetu a bez uctu.
+ * - Telefony se najdou pres mDNS (NsdManager, sluzba _ellie._tcp).
+ * - Spoji se jen telefony se stejnym parovacim kodem: kod se nikam neposila, obe strany dokazou,
+ *   ze ho znaji (HMAC vyzva-odpoved), a data jdou sifrovane (AES-GCM, klic z kodu a nahodnych cisel).
+ * - Slouceni: Store.syncMerge (novejsi zmena vyhrava, smazane se smazou i na druhem telefonu).
+ */
+public final class Sync {
+    static final String TYPE = "_ellie._tcp.";
+    static final String MAGIC = "ELLIE-SYNC-1";
+    static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // bez 0/O a 1/I
+
+    public interface Listener { void done(int changes, String error); }
+
+    private static Sync inst;
+
+    public static synchronized Sync get(Context c) {
+        if (inst == null) inst = new Sync(c.getApplicationContext());
+        return inst;
+    }
+
+    private final Context ctx;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final SecureRandom rnd = new SecureRandom();
+    private NsdManager nsd;
+    private ServerSocket server;
+    private NsdManager.RegistrationListener reg;
+    private NsdManager.DiscoveryListener disc;
+    private String myName;
+    private Runnable onChanged;
+    private Listener pending;
+    private boolean resolving;
+    private final ArrayDeque<NsdServiceInfo> queue = new ArrayDeque<>();
+    private final Map<String, Long> lastSync = new HashMap<>();
+
+    private Sync(Context c) { ctx = c; }
+
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences("sync", Context.MODE_PRIVATE); }
+
+    public static boolean paired(Context c) { return prefs(c).getString("key", null) != null; }
+
+    /** Novy nahodny kod pro sparovani, napr. "K7QM-3WZD". */
+    public static String newCode() {
+        SecureRandom r = new SecureRandom();
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 8; i++) {
+            if (i == 4) b.append('-');
+            b.append(CODE_CHARS.charAt(r.nextInt(CODE_CHARS.length())));
+        }
+        return b.toString();
+    }
+
+    /** Ulozi kod (z tohoto nebo druheho telefonu). Vrati false, kdyz kod nema spravny tvar. */
+    public static boolean pair(Context c, String code) {
+        String norm = code == null ? "" : code.toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+        if (norm.length() != 8) return false;
+        try {
+            // klic z kodu (pomale odvozeni, aby se kod nedal snadno uhodnout zkousenim)
+            PBEKeySpec spec = new PBEKeySpec(norm.toCharArray(), "ellie-sync-v1".getBytes(StandardCharsets.UTF_8), 20000, 256);
+            byte[] key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).getEncoded();
+            prefs(c).edit().putString("key", Base64.encodeToString(key, Base64.NO_WRAP))
+                    .putString("code", norm.substring(0, 4) + "-" + norm.substring(4)).commit();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static void unpair(Context c) {
+        prefs(c).edit().remove("key").remove("code").commit();
+        get(c).stop();
+    }
+
+    public static String code(Context c) { return prefs(c).getString("code", null); }
+
+    public static String status(Context c) {
+        long t = prefs(c).getLong("last", 0);
+        if (t == 0) return paired(c) ? "spárováno, zatím nesynchronizováno" : "nespárováno";
+        return "naposledy " + new java.text.SimpleDateFormat("d. M. HH:mm", MainActivity.CS).format(new java.util.Date(t));
+    }
+
+    private byte[] key() {
+        String k = prefs(ctx).getString("key", null);
+        return k == null ? null : Base64.decode(k, Base64.NO_WRAP);
+    }
+
+    /** Zapnout (pri otevreni aplikace): server, ohlaseni na siti a hledani druheho telefonu. */
+    public synchronized void start(Runnable onChanged) {
+        if (onChanged != null) this.onChanged = onChanged;
+        if (key() == null) return;
+        try {
+            if (nsd == null) nsd = (NsdManager) ctx.getSystemService(Context.NSD_SERVICE);
+            if (server == null) startServer();
+            if (reg == null) register();
+            discover();
+        } catch (Exception ignored) { }
+    }
+
+    /** Synchronizovat hned (tlacitko v nastaveni). */
+    public synchronized void syncNow(Listener l) {
+        if (key() == null) { l.done(-1, "Telefony nejsou spárované."); return; }
+        pending = l;
+        lastSync.clear();
+        stopDiscovery();
+        start(null);
+        main.postDelayed(() -> {
+            Listener p;
+            synchronized (this) { p = pending; pending = null; }
+            if (p != null) p.done(-1, "Druhý telefon jsem nenašel. Je na stejné Wi-Fi a má otevřenou Ellie?");
+        }, 15000);
+    }
+
+    /** Pri odchodu z aplikace prestat hledat (server bezi dal, dokud system aplikaci nezastavi). */
+    public synchronized void pause() { stopDiscovery(); }
+
+    public synchronized void stop() {
+        stopDiscovery();
+        try { if (reg != null && nsd != null) nsd.unregisterService(reg); } catch (Exception ignored) { }
+        reg = null;
+        try { if (server != null) server.close(); } catch (Exception ignored) { }
+        server = null;
+    }
+
+    // ---------- sit ----------
+
+    private void startServer() throws IOException {
+        server = new ServerSocket(0);
+        final ServerSocket s = server;
+        new Thread(() -> {
+            while (!s.isClosed()) {
+                try {
+                    Socket c = s.accept();
+                    new Thread(() -> serve(c)).start();
+                } catch (IOException e) {
+                    break;
+                }
+            }
+        }, "ellie-sync-server").start();
+    }
+
+    private void register() {
+        if (myName == null) {
+            String id = prefs(ctx).getString("id", null);
+            if (id == null) { id = Long.toHexString(rnd.nextLong()); prefs(ctx).edit().putString("id", id).apply(); }
+            myName = "Ellie-" + id;
+        }
+        NsdServiceInfo info = new NsdServiceInfo();
+        info.setServiceName(myName);
+        info.setServiceType(TYPE);
+        info.setPort(server.getLocalPort());
+        reg = new NsdManager.RegistrationListener() {
+            public void onServiceRegistered(NsdServiceInfo i) { myName = i.getServiceName(); }
+            public void onRegistrationFailed(NsdServiceInfo i, int e) { synchronized (Sync.this) { reg = null; } }
+            public void onServiceUnregistered(NsdServiceInfo i) { }
+            public void onUnregistrationFailed(NsdServiceInfo i, int e) { }
+        };
+        nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, reg);
+    }
+
+    private void discover() {
+        if (disc != null) return;
+        disc = new NsdManager.DiscoveryListener() {
+            public void onDiscoveryStarted(String t) { }
+            public void onDiscoveryStopped(String t) { }
+            public void onStartDiscoveryFailed(String t, int e) { synchronized (Sync.this) { disc = null; } }
+            public void onStopDiscoveryFailed(String t, int e) { }
+            public void onServiceLost(NsdServiceInfo i) { }
+            public void onServiceFound(NsdServiceInfo i) {
+                String n = i.getServiceName();
+                if (n == null || !n.startsWith("Ellie-") || n.equals(myName)) return;
+                synchronized (Sync.this) { queue.add(i); }
+                resolveNext();
+            }
+        };
+        nsd.discoverServices(TYPE, NsdManager.PROTOCOL_DNS_SD, disc);
+    }
+
+    private void stopDiscovery() {
+        try { if (disc != null && nsd != null) nsd.stopServiceDiscovery(disc); } catch (Exception ignored) { }
+        disc = null;
+        queue.clear();
+    }
+
+    /** NsdManager umi resolvovat jen jednu sluzbu naraz. */
+    private void resolveNext() {
+        NsdServiceInfo next;
+        synchronized (this) {
+            if (resolving || queue.isEmpty() || nsd == null) return;
+            next = queue.poll();
+            resolving = true;
+        }
+        nsd.resolveService(next, new NsdManager.ResolveListener() {
+            public void onResolveFailed(NsdServiceInfo i, int e) {
+                synchronized (Sync.this) { resolving = false; }
+                resolveNext();
+            }
+            public void onServiceResolved(NsdServiceInfo i) {
+                synchronized (Sync.this) { resolving = false; }
+                connect(i.getServiceName(), i.getHost(), i.getPort());
+                resolveNext();
+            }
+        });
+    }
+
+    private void connect(String name, InetAddress host, int port) {
+        synchronized (this) {
+            Long last = lastSync.get(name);
+            if (last != null && System.currentTimeMillis() - last < 30000) return;
+            lastSync.put(name, System.currentTimeMillis());
+        }
+        new Thread(() -> {
+            int changes = -1;
+            String err = null;
+            try (Socket s = new Socket()) {
+                s.connect(new InetSocketAddress(host, port), 5000);
+                s.setSoTimeout(20000);
+                changes = client(s);
+            } catch (SecurityException e) {
+                err = "Druhý telefon má jiný kód. Spáruj je znovu.";
+            } catch (Exception e) {
+                err = "Spojení se nepovedlo.";
+            }
+            finish(changes, err);
+        }, "ellie-sync-client").start();
+    }
+
+    private void finish(int changes, String err) {
+        if (changes >= 0) prefs(ctx).edit().putLong("last", System.currentTimeMillis()).apply();
+        main.post(() -> {
+            if (changes > 0 && onChanged != null) onChanged.run();
+            Listener p;
+            synchronized (this) { p = pending; if (changes >= 0 || err != null) pending = null; }
+            if (p != null) p.done(changes, err);
+        });
+    }
+
+    // ---------- protokol ----------
+    // klient: MAGIC, nC(16)  server: nS(16), mac("S"|nC|nS)  klient: mac("C"|nC|nS)
+    // pak klient -> server: sifrovany stav, server slouci a vrati sifrovany stav, klient slouci.
+
+    private int client(Socket s) throws Exception {
+        byte[] key = key();
+        if (key == null) throw new IOException("nesparovano");
+        DataInputStream in = new DataInputStream(s.getInputStream());
+        DataOutputStream out = new DataOutputStream(s.getOutputStream());
+        byte[] nC = random(16);
+        out.writeUTF(MAGIC);
+        out.write(nC);
+        out.flush();
+        byte[] nS = new byte[16];
+        in.readFully(nS);
+        byte[] macS = new byte[32];
+        in.readFully(macS);
+        if (!MessageDigest.isEqual(macS, mac(key, "S", nC, nS))) throw new SecurityException();
+        out.write(mac(key, "C", nC, nS));
+        byte[] k = mac(key, "K", nC, nS);
+        Store st = new Store(ctx);
+        send(out, k, st.syncState());
+        String theirs = receive(in, k);
+        return Math.max(0, st.syncMerge(theirs));
+    }
+
+    private void serve(Socket s) {
+        int changes = -1;
+        try (Socket sock = s) {
+            byte[] key = key();
+            if (key == null) return;
+            sock.setSoTimeout(20000);
+            DataInputStream in = new DataInputStream(sock.getInputStream());
+            DataOutputStream out = new DataOutputStream(sock.getOutputStream());
+            if (!MAGIC.equals(in.readUTF())) return;
+            byte[] nC = new byte[16];
+            in.readFully(nC);
+            byte[] nS = random(16);
+            out.write(nS);
+            out.write(mac(key, "S", nC, nS));
+            out.flush();
+            byte[] macC = new byte[32];
+            in.readFully(macC);
+            if (!MessageDigest.isEqual(macC, mac(key, "C", nC, nS))) return;
+            byte[] k = mac(key, "K", nC, nS);
+            Store st = new Store(ctx);
+            String theirs = receive(in, k);
+            changes = Math.max(0, st.syncMerge(theirs));
+            send(out, k, st.syncState());
+        } catch (Exception ignored) {
+            return;
+        }
+        if (changes >= 0) finish(changes, null);
+    }
+
+    private byte[] random(int n) { byte[] b = new byte[n]; rnd.nextBytes(b); return b; }
+
+    static byte[] mac(byte[] key, String tag, byte[] a, byte[] b) throws Exception {
+        Mac m = Mac.getInstance("HmacSHA256");
+        m.init(new SecretKeySpec(key, "HmacSHA256"));
+        m.update(tag.getBytes(StandardCharsets.UTF_8));
+        m.update(a);
+        m.update(b);
+        return m.doFinal();
+    }
+
+    private void send(DataOutputStream out, byte[] k, String text) throws Exception {
+        byte[] iv = random(12);
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(k, "AES"), new GCMParameterSpec(128, iv));
+        byte[] enc = c.doFinal(text.getBytes(StandardCharsets.UTF_8));
+        out.writeInt(iv.length + enc.length);
+        out.write(iv);
+        out.write(enc);
+        out.flush();
+    }
+
+    private String receive(DataInputStream in, byte[] k) throws Exception {
+        int n = in.readInt();
+        if (n < 28 || n > 32 * 1024 * 1024) throw new IOException("spatna delka");
+        byte[] all = new byte[n];
+        in.readFully(all);
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(k, "AES"), new GCMParameterSpec(128, all, 0, 12));
+        return new String(c.doFinal(all, 12, n - 12), StandardCharsets.UTF_8);
+    }
+}

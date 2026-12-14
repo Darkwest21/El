@@ -160,6 +160,7 @@ public class MainActivity extends Activity {
         scheduleMidnight();
         handler.removeCallbacks(tick);
         handler.post(tick);
+        Sync.get(this).start(this::refresh); // synchronizace s druhym telefonem na stejne Wi-Fi
         if (!updateChecked && !BuildConfig.DEBUG) {
             updateChecked = true;
             UpdateFlow.checkQuietly(this);
@@ -171,6 +172,7 @@ public class MainActivity extends Activity {
         super.onPause();
         handler.removeCallbacks(midnight);
         handler.removeCallbacks(tick);
+        Sync.get(this).pause();
     }
 
     /** Ikonky dole: zakladni, zapnute volitelne a nakonec poznamka. */
@@ -196,7 +198,8 @@ public class MainActivity extends Activity {
     private void swipeDelete(int pos) {
         if (pos < 0 || pos >= rows.size() || !(rows.get(pos) instanceof Entry)) return;
         Entry e = (Entry) rows.get(pos);
-        entries.remove(e);
+        entries = store.load(); // cerstvy stav (mezitim mohla probehnout synchronizace)
+        removeKey(e.key());
         store.save(entries);
         removed = e;
         refresh();
@@ -207,6 +210,7 @@ public class MainActivity extends Activity {
 
     private void undoDelete() {
         if (removed == null) return;
+        entries = store.load();
         entries.add(removed);
         java.util.Collections.sort(entries, (a, b) -> Long.compare(a.time, b.time));
         store.save(entries);
@@ -450,6 +454,7 @@ public class MainActivity extends Activity {
 
     private void add(int type, String text, long at) {
         long now = System.currentTimeMillis();
+        entries = store.load();
         entries.add(new Entry(at < 0 ? now : at + now % 60000, type, text.trim())); // sekundy z "ted" drzi poradi
         java.util.Collections.sort(entries, (a, b) -> Long.compare(a.time, b.time));
         store.save(entries);
@@ -505,20 +510,27 @@ public class MainActivity extends Activity {
         watch(input, btn);
         kindChanged = btn::dirty;
         timeChanged = btn::dirty;
+        final String oldKey = e.key();
         btn.save.setOnClickListener(v -> {
             ed.dismiss();
-            e.text = input.getText().toString().trim();
-            e.type = kind[0];
-            long keep = e.time % 60000; // sekundy: zachova poradi v ramci minuty
+            entries = store.load();
+            Entry cur = null;
+            for (Entry x : entries) if (x.key().equals(oldKey)) { cur = x; break; }
+            if (cur == null) { cur = new Entry(e.time, e.type, e.text); entries.add(cur); }
+            final Entry e2 = cur;
+            e2.text = input.getText().toString().trim();
+            e2.type = kind[0];
+            long keep = e2.time % 60000; // sekundy: zachova poradi v ramci minuty
             when.set(Calendar.SECOND, 0);
             when.set(Calendar.MILLISECOND, 0);
-            e.time = when.getTimeInMillis() + keep;
+            e2.time = when.getTimeInMillis() + keep;
+            java.util.Collections.sort(entries, (a, b) -> Long.compare(a.time, b.time));
             store.save(entries);
             refresh(); // znovu seradi podle casu (i do jineho dne)
             int pos = -1;
             for (int i = 0; i < rows.size(); i++) {
                 Object o = rows.get(i);
-                if (o instanceof Entry && ((Entry) o).time == e.time && ((Entry) o).type == e.type) { pos = i; break; }
+                if (o instanceof Entry && ((Entry) o).time == e2.time && ((Entry) o).type == e2.type) { pos = i; break; }
             }
             if (pos >= 0) { final int p2 = pos; list.post(() -> list.setSelection(Math.max(0, p2 - 2))); }
         });
@@ -526,7 +538,8 @@ public class MainActivity extends Activity {
                 .setMessage("Opravdu smazat tento záznam?")
                 .setPositiveButton("Smazat", (d2, w2) -> {
                     ed.dismiss();
-                    entries.remove(e);
+                    entries = store.load();
+                    removeKey(oldKey);
                     store.save(entries);
                     refresh();
                 })
@@ -536,6 +549,11 @@ public class MainActivity extends Activity {
     }
 
     private Runnable kindChanged, timeChanged;
+
+    private void removeKey(String key) {
+        for (java.util.Iterator<Entry> it = entries.iterator(); it.hasNext(); )
+            if (it.next().key().equals(key)) it.remove();
+    }
 
     /** Oramovane tlacitko s datem nebo casem v okne noveho zapisu. */
     private TextView chip() {
