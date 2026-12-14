@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 11\n"
+            "Verze 12\n"
+            + "• Nové nastavení jako panel zespodu: nahoře rychlá tlačítka Graf jídla, Teplota a Noční režim\n"
+            + "\n"
+            + "Verze 11\n"
             + "• Import: K bez množství se zapíše jako lahvička (ne kojení)\n"
             + "\n"
             + "Verze 10\n"

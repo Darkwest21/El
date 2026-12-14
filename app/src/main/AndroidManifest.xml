@@ -32,6 +32,12 @@
             android:parentActivityName=".MainActivity" />
 
         <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:theme="@style/Sheet"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
             android:name=".FoodActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />

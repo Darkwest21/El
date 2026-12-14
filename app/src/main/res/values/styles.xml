@@ -24,4 +24,18 @@
         <item name="android:windowBackground">#000000</item>
         <item name="android:textColorPrimary">#C8A27C</item>
     </style>
+    <style name="Sheet" parent="@android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowMinWidthMajor">100%</item>
+        <item name="android:windowMinWidthMinor">100%</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorAccent">#B39DDB</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
+    <style name="Sheet.Light" parent="@android:style/Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:windowMinWidthMajor">100%</item>
+        <item name="android:windowMinWidthMinor">100%</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorAccent">#7E57C2</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
 </resources>
