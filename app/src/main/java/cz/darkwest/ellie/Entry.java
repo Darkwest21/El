@@ -2,11 +2,11 @@ package cz.darkwest.ellie;
 
 /** Jeden zaznam: kdy, jaka ikonka a co bylo napsano. */
 public class Entry {
-    // 0-3 zakladni (poradi se nesmi menit, je ulozene v zapisech), 4-7 volitelne
-    public static final String[] ICONS = {"🍼", "💩", "🌡️", "📝", "😴", "🤱", "💊", "⚖️"};
-    public static final String[] NAMES = {"Lahvička", "Hovínko", "Teplota", "Poznámka", "Spánek", "Kojení", "Lék", "Váha"};
+    // 0-3 zakladni (poradi se nesmi menit, je ulozene v zapisech), 4-7 volitelne, 8 prikrm (vybira se pod lahvickou)
+    public static final String[] ICONS = {"🍼", "💩", "🌡️", "📝", "😴", "🤱", "💊", "⚖️", "🥣"};
+    public static final String[] NAMES = {"Lahvička", "Hovínko", "Teplota", "Poznámka", "Spánek", "Kojení", "Lék", "Váha", "Příkrm"};
     public static final String[] HINTS = {"např. 120 ml", "poznámka (nepovinné)", "např. 37,2 °C", "poznámka",
-            "např. 1 h 30 min", "např. levý, 15 min", "např. Nurofen 2,5 ml", "např. 5,2 kg"};
+            "např. 1 h 30 min", "např. levý, 15 min", "např. Nurofen 2,5 ml", "např. 5,2 kg", "např. 80 g"};
     /** Volitelne ikonky, ktere jdou zapnout v nastaveni. */
     public static final int[] EXTRAS = {4, 5, 6, 7};
 
@@ -24,6 +24,8 @@ public class Entry {
         return type >= 0 && type < ICONS.length ? ICONS[type] : "•";
     }
 
-    /** Krmeni = lahvicka nebo kojeni. */
-    public boolean isFeeding() { return type == 0 || type == 5; }
+    /** Krmeni = lahvicka (mleko), kojeni nebo prikrm. */
+    public boolean isFeeding() { return type == 0 || type == 5 || type == 8; }
+
+    public static final int MILK = 0, SOLID = 8;
 }

@@ -4,12 +4,17 @@ set -x
 APK=app/build/outputs/apk/debug/app-debug.apk
 PKG=cz.darkwest.ellie
 mkdir -p screens
+adb shell settings put global hide_error_dialogs 1
+sleep 30
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb install -r "$APK"
 adb shell settings put system time_12_24 24
 shot() { sleep 3; adb exec-out screencap -p > "screens/$1.png"; }
 start() { adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity "$@"; }
 start --ez demo true --ei look 0; shot 01_hlavni_tmavy
+adb logcat -c
 start --ei look 0 --es screen new; shot 02_novy_zaznam
+adb logcat -d -b crash > screens/crash.txt
 start --ei look 0 --es screen edit; shot 03_uprava_zaznamu
 start --ei look 0 --es screen settings; shot 04_nastaveni
 start --ei look 0 --es screen look; shot 05_vzhled_tmavy
@@ -33,4 +38,6 @@ print((int(m.group(1))+int(m.group(2)))//2 if m else '')")
 echo "radek hodne y=$Y"
 [ -n "$Y" ] && adb shell input swipe 900 $Y 100 $Y 250
 sleep 1; adb exec-out screencap -p > screens/15_smazano_zpet.png
+adb logcat -d -b crash >> screens/crash.txt
 ls -la screens
+if grep -q "FATAL EXCEPTION" screens/crash.txt; then echo "APLIKACE SPADLA"; cat screens/crash.txt | head -40; exit 1; fi

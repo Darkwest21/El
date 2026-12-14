@@ -5,7 +5,11 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 8\n"
+            "Verze 9\n"
+            + "• Po klepnutí na 🍼 jde vybrat Mléko nebo Příkrm 🥣 (jde změnit i v úpravě záznamu)\n"
+            + "• V nadpisu dne jsou součty zvlášť: 🍼 mléko v ml a 🥣 příkrm\n"
+            + "\n"
+            + "Verze 8\n"
             + "• Nahoře je vidět, jak dlouho je od posledního krmení\n"
             + "• Graf teploty za posledních 5 dní (⚙ → Graf teploty)\n"
             + "• Další ikonky (spánek, kojení, lék, váha), zapínají se v ⚙ → Ikonky dole\n"
