@@ -88,12 +88,18 @@ public class SettingsActivity extends Activity {
         StringBuilder icons = new StringBuilder();
         for (int t : MainActivity.barTypes(this)) icons.append(Entry.ICONS[t]).append(" ");
         row(root, "🩲", "Ikonky dole", icons.toString().trim(), v -> startActivity(new Intent(this, IconsActivity.class)));
+        row(root, "🔔", "Upozornění na léky", Reminders.soundName(this) + " · hlasitost " + Reminders.volume(this) + " %"
+                + (Reminders.repeat(this) ? " · opakovat po " + Reminders.repeatMin(this) + " min" : ""), v -> notifications());
         row(root, "💾", "Zálohy", "zálohovat, obnovit, import poznámek", v -> backups());
         row(root, "📶", "Synchronizace (Wi-Fi)", Sync.status(this), v -> sync());
         row(root, "⬇️", "Aktualizace", "verze " + BuildConfig.VERSION_NAME, v -> UpdateFlow.checkLoud(this));
         View del = row(root, "🗑️", "Smazat všechny zápisy", null, v -> deleteAll());
         ((TextView) ((LinearLayout) del.getTag()).getChildAt(0)).setTextColor(0xFFE57373);
         setContentView(root);
+        if (BuildConfig.DEBUG && getIntent().getBooleanExtra("notif", false)) {
+            getIntent().removeExtra("notif");
+            getWindow().getDecorView().postDelayed(this::notifications, 300);
+        }
     }
 
     private void chip(LinearLayout parent, String icon, String label, boolean on, View.OnClickListener click) {
@@ -350,9 +356,147 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    static final int PICK_SOUND = 77;
+
+    /** Nastaveni upozorneni: zvuk, hlasitost, vibrace, opakovani a odlozeni. */
+    private void notifications() {
+        final android.content.SharedPreferences p = Look.prefs(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(8), dp(22), 0);
+
+        android.widget.Button sound = new android.widget.Button(this);
+        sound.setAllCaps(false);
+        sound.setText("🎵  Zvuk: " + Reminders.soundName(this));
+        sound.setOnClickListener(v -> {
+            Intent i = new Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER);
+            i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_ALL);
+            i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "Zvuk upozornění");
+            i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true);
+            i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true);
+            String cur = Reminders.soundUri(this);
+            i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, cur.isEmpty() ? null : android.net.Uri.parse(cur));
+            pickingSound = true;
+            if (notifDialog != null) notifDialog.dismiss();
+            try { startActivityForResult(i, PICK_SOUND); }
+            catch (Exception e) { Toast.makeText(this, "Výběr zvuku tu není k dispozici.", Toast.LENGTH_LONG).show(); }
+        });
+        box.addView(sound);
+
+        final TextView volLbl = label("Hlasitost: " + Reminders.volume(this) + " %");
+        box.addView(volLbl);
+        android.widget.SeekBar vol = new android.widget.SeekBar(this);
+        vol.setMax(100);
+        vol.setProgress(Reminders.volume(this));
+        vol.setContentDescription("Hlasitost");
+        vol.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar s, int v, boolean user) {
+                volLbl.setText("Hlasitost: " + v + " %");
+                p.edit().putInt("n_vol", v).apply();
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar s) { }
+            public void onStopTrackingTouch(android.widget.SeekBar s) { Reminders.alert(SettingsActivity.this, null); }
+        });
+        box.addView(vol);
+        android.widget.Button test = new android.widget.Button(this);
+        test.setAllCaps(false);
+        test.setText("▶  Vyzkoušet");
+        test.setOnClickListener(v -> Reminders.alert(this, null));
+        box.addView(test);
+
+        final android.widget.CheckBox vib = new android.widget.CheckBox(this);
+        vib.setText("Vibrovat");
+        vib.setTextColor(look.text);
+        vib.setChecked(Reminders.vibrate(this));
+        vib.setOnCheckedChangeListener((b, on) -> p.edit().putBoolean("n_vib", on).apply());
+        box.addView(vib);
+
+        final android.widget.CheckBox rep = new android.widget.CheckBox(this);
+        rep.setText("Opakovat, dokud dávku nepotvrdím");
+        rep.setTextColor(look.text);
+        rep.setChecked(Reminders.repeat(this));
+        box.addView(rep);
+        final android.widget.EditText repMin = minutes(Reminders.repeatMin(this), "Opakovat po minutách");
+        final LinearLayout repRow = minutesRow("   znovu za ", repMin, " min");
+        repRow.setVisibility(rep.isChecked() ? View.VISIBLE : View.GONE);
+        rep.setOnCheckedChangeListener((b, on) -> { p.edit().putBoolean("n_rep", on).apply(); repRow.setVisibility(on ? View.VISIBLE : View.GONE); });
+        box.addView(repRow);
+
+        final android.widget.EditText snooze = minutes(Reminders.snoozeMin(this), "Odložit o minut");
+        box.addView(minutesRow("Tlačítko Odložit o ", snooze, " min"));
+
+        TextView note = label("Každá dávka má vlastní upozornění s tlačítky ✓ Podáno a Odložit. Dávky nastavené na druhém telefonu přijdou vždy potichu (🔔🔇).");
+        note.setTextSize(13);
+        box.addView(note);
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        notifDialog = new AlertDialog.Builder(this)
+                .setTitle("🔔  Upozornění na léky")
+                .setView(sv)
+                .setPositiveButton("Hotovo", null)
+                .setOnDismissListener(d -> {
+                    p.edit().putInt("n_rep_min", Math.max(1, num(repMin, 5)))
+                            .putInt("n_snooze", Math.max(1, num(snooze, 10))).apply();
+                    notifDialog = null;
+                    Reminders.schedule(this);
+                    if (!pickingSound && !isFinishing()) build();
+                })
+                .create();
+        notifDialog.show();
+    }
+
+    private AlertDialog notifDialog;
+    private boolean pickingSound;
+
+    private TextView label(String s) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextColor(look.text);
+        t.setPadding(0, dp(10), 0, dp(2));
+        return t;
+    }
+
+    private android.widget.EditText minutes(int v, String desc) {
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        e.setText(String.valueOf(v));
+        e.setSelectAllOnFocus(true);
+        e.setGravity(Gravity.CENTER);
+        e.setMinWidth(dp(56));
+        e.setContentDescription(desc);
+        e.setTextColor(look.text);
+        return e;
+    }
+
+    private LinearLayout minutesRow(String before, android.widget.EditText e, String after) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        TextView a = label(before), b = label(after);
+        a.setPadding(0, 0, 0, 0);
+        b.setPadding(0, 0, 0, 0);
+        r.addView(a);
+        r.addView(e);
+        r.addView(b);
+        return r;
+    }
+
+    private static int num(android.widget.EditText e, int def) {
+        try { return Integer.parseInt(e.getText().toString().trim()); } catch (Exception x) { return def; }
+    }
+
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == PICK_SOUND) {
+            if (res == RESULT_OK && data != null) {
+                android.net.Uri u = data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+                Look.prefs(this).edit().putString("n_sound", u == null ? "" : u.toString()).apply();
+            }
+            pickingSound = false;
+            notifications();
+            return;
+        }
         if (res != RESULT_OK || data == null || data.getData() == null) return;
         if (req == SAVE_BACKUP) {
             java.util.List<Entry> list = new Store(this).load();

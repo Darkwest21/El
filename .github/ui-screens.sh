@@ -11,12 +11,27 @@ adb install -r "$APK"
 adb shell settings put system time_12_24 24
 shot() { sleep 3; adb exec-out screencap -p > "screens/$1.png"; }
 start() { adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity "$@"; }
+tapt() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
+  XY=$(python3 -c "
+import re,sys
+x=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
+m=re.search(r'(?:text|content-desc)=\"'+sys.argv[1]+r'\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',x,re.I)
+print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2) if m else print('')" "$1")
+  echo "tap $1 -> $XY"; [ -n "$XY" ] && adb shell input tap $XY; }
 start --ez demo true --ei look 0; shot 01_hlavni_tmavy
 adb logcat -c
 start --ei look 0 --es screen new; shot 02_novy_zaznam
-start --ei look 0 --es screen med_new; sleep 1; tapt "½"; tapt "Opakovat a připomenout po"; adb shell input keyevent KEYCODE_BACK; shot 02b_novy_lek
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+start --ei look 0 --es screen med_new; sleep 1; adb shell input text "Paralen"; tapt "Část"; sleep 1; adb shell input text "4"; tapt "Opakovat a připomenout každých"; adb shell input keyevent KEYCODE_BACK; sleep 1; shot 02b_novy_lek
 tapt "Uložit"; sleep 1; shot 02c_lek_ulozen
-start --ei look 0 --es screen profiles; shot 02d_profily
+start --ei look 0 --es screen medtest; sleep 3; shot 02e_lek_zpetne
+adb shell cmd statusbar expand-notifications; sleep 2; shot 02f_upozorneni
+adb shell cmd statusbar collapse; sleep 1
+start --ei look 0; sleep 2; tapt "Další profil"; sleep 2; shot 02g_dalsi_profil
+tapt "Profil"; sleep 2; shot 02d_profily
+adb shell input keyevent KEYCODE_BACK
+sleep 1; tapt "Předchozí profil"; sleep 2
+start --ei look 0 --es screen notif; sleep 3; shot 02h_nastaveni_upozorneni
 adb logcat -d -b crash > screens/crash.txt
 start --ei look 0 --es screen edit; shot 03_uprava_zaznamu
 start --ei look 0 --es screen settings; shot 04_nastaveni
@@ -38,13 +53,6 @@ start --ei look 0 --ez night true; shot 14_nocni_rezim
 start --ei look 0 --ez night true --es screen settings; shot 14b_nastaveni_nocni
 start --ez night false --ez extras false --ei look 0; sleep 2
 start --ei look 0 --es screen food; shot 16_graf_jidla
-tapt() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
-  XY=$(python3 -c "
-import re,sys
-x=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
-m=re.search(r'(?:text|content-desc)=\"'+sys.argv[1]+r'\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',x,re.I)
-print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2) if m else print('')" "$1")
-  echo "tap $1 -> $XY"; [ -n "$XY" ] && adb shell input tap $XY; }
 tapt "Měsíc"; sleep 1; shot 16b_graf_jidla_mesic
 tapt "Předchozí"; sleep 1; shot 16c_graf_jidla_minuly_mesic
 # import: vzorek poznamek do soukrome slozky aplikace (debug)
