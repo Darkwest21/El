@@ -38,7 +38,7 @@ import javax.crypto.spec.SecretKeySpec;
  */
 public final class Sync {
     static final String TYPE = "_ellie._tcp.";
-    static final String MAGIC = "ELLIE-SYNC-2";
+    static final String MAGIC = "ELLIE-SYNC-3";
     static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // bez 0/O a 1/I
 
     public interface Listener { void done(int changes, String error); }
@@ -285,11 +285,9 @@ public final class Sync {
         if (!MessageDigest.isEqual(macS, mac(key, "S", nC, nS))) throw new SecurityException();
         out.write(mac(key, "C", nC, nS));
         byte[] k = mac(key, "K", nC, nS);
-        Store st = new Store(ctx);
-        out.writeInt(st.profile);
-        send(out, k, st.syncState());
+        send(out, k, allState());
         String theirs = receive(in, k);
-        return Math.max(0, st.syncMerge(theirs));
+        return mergeAll(theirs);
     }
 
     private void serve(Socket s) {
@@ -311,14 +309,68 @@ public final class Sync {
             in.readFully(macC);
             if (!MessageDigest.isEqual(macC, mac(key, "C", nC, nS))) return;
             byte[] k = mac(key, "K", nC, nS);
-            Store st = new Store(ctx, in.readInt()); // stejny profil jako na druhem telefonu
             String theirs = receive(in, k);
-            changes = Math.max(0, st.syncMerge(theirs));
-            send(out, k, st.syncState());
+            changes = mergeAll(theirs);
+            send(out, k, allState());
         } catch (Exception ignored) {
             return;
         }
         if (changes >= 0) finish(changes, null);
+    }
+
+    /** Vsechny profily: [{"id":0,"n":"Ellie","i":"👶","s":{stav}}, ...] */
+    private String allState() throws Exception {
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (Object[] p : Profiles.all(ctx)) {
+            int id = (Integer) p[0];
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("id", id).put("n", p[1]).put("i", p[2]);
+            o.put("s", new org.json.JSONObject(new Store(ctx, id).syncState()));
+            a.put(o);
+        }
+        return a.toString();
+    }
+
+    /** Slouci vsechny profily z druheho telefonu a ulozi kratke shrnuti. Vrati pocet zmen. */
+    private int mergeAll(String json) throws Exception {
+        org.json.JSONArray a = new org.json.JSONArray(json);
+        int total = 0;
+        StringBuilder sum = new StringBuilder();
+        for (int i = 0; i < a.length(); i++) {
+            org.json.JSONObject o = a.getJSONObject(i);
+            int id = o.getInt("id");
+            Profiles.ensure(ctx, id, o.optString("n"), o.optString("i"));
+            java.util.List<Entry> added = new java.util.ArrayList<>();
+            int n = new Store(ctx, id).syncMerge(o.getJSONObject("s").toString(), added);
+            if (n <= 0) continue;
+            total += n;
+            int[] cnt = new int[Entry.ICONS.length];
+            for (Entry e : added) if (e.type >= 0 && e.type < cnt.length) cnt[e.type]++;
+            if (sum.length() > 0) sum.append("\n");
+            sum.append(Profiles.label(ctx, id)).append(": ");
+            boolean any = false;
+            for (int t = 0; t < cnt.length; t++) if (cnt[t] > 0) {
+                sum.append(any ? ", " : "").append(Entry.ICONS[t]).append(" ").append(cnt[t]).append("×");
+                any = true;
+            }
+            int other = n - added.size();
+            if (other > 0) sum.append(any ? ", " : "").append(other).append("× změna/smazání");
+        }
+        if (total > 0) {
+            String old = prefs(ctx).getString("summary", "");
+            String time = new java.text.SimpleDateFormat("HH:mm", MainActivity.CS).format(new java.util.Date());
+            String text = "Synchronizováno " + time + "\n" + sum;
+            prefs(ctx).edit().putString("summary", old.isEmpty() ? text : old + "\n\n" + text).apply();
+        }
+        return total;
+    }
+
+    /** Shrnuti od posledniho zobrazeni (a smaze ho), nebo null. */
+    public static String takeSummary(Context c) {
+        String s = prefs(c).getString("summary", "");
+        if (s.isEmpty()) return null;
+        prefs(c).edit().remove("summary").apply();
+        return s;
     }
 
     private byte[] random(int n) { byte[] b = new byte[n]; rnd.nextBytes(b); return b; }

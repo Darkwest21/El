@@ -160,7 +160,10 @@ public class Store {
      * Slouci stav z druheho telefonu: zapis se stejnym casem a typem vyhraje ten novejsi,
      * smazane zapisy se smazou i tady. Vrati pocet zmen (pridane + smazane + upravene), -1 pri chybe.
      */
-    public int syncMerge(String json) {
+    public int syncMerge(String json) { return syncMerge(json, null); }
+
+    /** added: sem se pridaji zapisy, ktere prisly z druheho telefonu (pro shrnuti). */
+    public int syncMerge(String json, List<Entry> added) {
         synchronized (LOCK) {
             try {
                 JSONObject o = new JSONObject(json);
@@ -184,7 +187,10 @@ public class Store {
                     if (c == null || e.mod > c.mod) {
                         Long t = dead.get(e.key());
                         if (t != null && t >= e.mod) continue;
-                        if (c == null || !c.text.equals(e.text) || c.plan != e.plan) changes++;
+                        if (c == null || !c.text.equals(e.text) || c.plan != e.plan) {
+                            changes++;
+                            if (added != null) added.add(e);
+                        }
                         all.put(e.key(), e);
                     }
                 }

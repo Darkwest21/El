@@ -7,7 +7,8 @@ public final class PatchNotes {
     public static final String TEXT =
             "Verze 24\n"
             + "• Mazání podržením řádku (swipe zrušen)\n"
-            + "• Profily: klepni na jméno nahoře, přidej další dítě (např. Kvído) – každý má své zápisy\n"
+            + "• Profily: klepni na jméno nahoře, přidej další (např. Kvído) – každý má své zápisy a vlastní ikonku (👶 👩 👨 🐱 …)\n"
+            + "• Synchronizace přenáší všechny profily najednou a po synchronizaci ukáže krátké shrnutí, co se kam doplnilo\n"
             + "• ⚕️ Lék: dávka (1, 2, ½, ⅓, ¼, ⅕, ⅛ nebo vlastní) a opakování po h + min s upozorněním; čekající dávka má ❗ a fajfku, po odfajfkování se proškrtne a počítá do grafu léků\n"
             + "\n"
             + "Verze 23\n"

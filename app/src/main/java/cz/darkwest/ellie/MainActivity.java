@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         }
         if (getActionBar() != null) {
             TextView title = new TextView(this);
-            title.setText(Profiles.name(this, Profiles.active(this)) + "  ▾");
+            title.setText(Profiles.label(this, Profiles.active(this)) + "  ▾");
             title.setTextSize(20);
             title.setTextColor(Look.night(this) ? look.text : 0xFFFFFFFF);
             title.setPadding(dp(4), dp(8), dp(16), dp(8));
@@ -185,7 +185,8 @@ public class MainActivity extends Activity {
         scheduleMidnight();
         handler.removeCallbacks(tick);
         handler.post(tick);
-        Sync.get(this).start(this::refresh); // synchronizace s druhym telefonem na stejne Wi-Fi
+        Sync.get(this).start(this::synced); // synchronizace s druhym telefonem na stejne Wi-Fi
+        showSyncSummary();
         if (!updateChecked && !BuildConfig.DEBUG) {
             updateChecked = true;
             UpdateFlow.checkQuietly(this);
@@ -628,16 +629,28 @@ public class MainActivity extends Activity {
     private void profiles() {
         final java.util.List<Object[]> all = Profiles.all(this);
         final int cur = Profiles.active(this);
-        String[] items = new String[all.size() + 2];
-        for (int i = 0; i < all.size(); i++) items[i] = ((Integer) all.get(i)[0] == cur ? "✓  " : "     ") + all.get(i)[1];
+        String[] items = new String[all.size() + 3];
+        for (int i = 0; i < all.size(); i++)
+            items[i] = ((Integer) all.get(i)[0] == cur ? "✓  " : "     ") + Profiles.label(this, (Integer) all.get(i)[0]);
         items[all.size()] = "➕  Přidat profil";
         items[all.size() + 1] = "✏️  Přejmenovat „" + Profiles.name(this, cur) + "“";
+        items[all.size() + 2] = "🙂  Změnit ikonku „" + Profiles.name(this, cur) + "“";
         new AlertDialog.Builder(this)
                 .setTitle("Profil")
                 .setItems(items, (d, w) -> {
                     if (w < all.size()) {
                         int id = (Integer) all.get(w)[0];
                         if (id != cur) { Profiles.setActive(this, id); recreate(); }
+                    } else if (w == all.size() + 2) {
+                        String[] ic = new String[Profiles.ICONS.length + 1];
+                        System.arraycopy(Profiles.ICONS, 0, ic, 0, Profiles.ICONS.length);
+                        ic[Profiles.ICONS.length] = "bez ikonky";
+                        new AlertDialog.Builder(this).setTitle("Ikonka profilu")
+                                .setItems(ic, (a, b) -> {
+                                    Profiles.setIcon(this, cur, b < Profiles.ICONS.length ? Profiles.ICONS[b] : "");
+                                    recreate();
+                                })
+                                .show();
                     } else {
                         boolean adding = w == all.size();
                         EditText in = new EditText(this);
@@ -760,6 +773,22 @@ public class MainActivity extends Activity {
     }
 
     private Runnable kindChanged, timeChanged;
+
+    /** Po synchronizaci: obnovit seznam a ukazat, co se doplnilo. */
+    private void synced() {
+        refresh();
+        showSyncSummary();
+    }
+
+    private void showSyncSummary() {
+        String sum = Sync.takeSummary(this);
+        if (sum == null) return;
+        new AlertDialog.Builder(this)
+                .setTitle("📶 Doplněno z druhého telefonu")
+                .setMessage(sum)
+                .setPositiveButton("OK", null)
+                .show();
+    }
 
     private void removeKey(String key) {
         for (java.util.Iterator<Entry> it = entries.iterator(); it.hasNext(); )
