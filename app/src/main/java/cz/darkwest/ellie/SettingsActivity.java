@@ -98,7 +98,7 @@ public class SettingsActivity extends Activity {
         setContentView(root);
         if (BuildConfig.DEBUG && getIntent().getBooleanExtra("notif", false)) {
             getIntent().removeExtra("notif");
-            root.post(this::notifications);
+            getWindow().getDecorView().postDelayed(this::notifications, 300);
         }
     }
 
@@ -440,7 +440,7 @@ public class SettingsActivity extends Activity {
                             .putInt("n_snooze", Math.max(1, num(snooze, 10))).apply();
                     notifDialog = null;
                     Reminders.schedule(this);
-                    if (!pickingSound) recreate();
+                    if (!pickingSound && !isFinishing()) build();
                 })
                 .create();
         notifDialog.show();
