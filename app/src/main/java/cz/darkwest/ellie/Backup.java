@@ -50,4 +50,43 @@ public final class Backup {
             p.edit().putString("backup_uri", uri.toString()).commit();
         } catch (Exception ignored) { }
     }
+
+    static String datedName() {
+        return "ellie-zaloha-" + new java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.ROOT).format(new java.util.Date()) + ".json";
+    }
+
+    /**
+     * Zaloha pred aktualizaci do Stazenych souboru (Download/Ellie).
+     * replace = prepise predchozi zalohu pred aktualizaci, jinak vytvori novy soubor s datem.
+     * Vrati adresu souboru (jde i sdilet), nebo null.
+     */
+    static Uri saveCopy(Context c, boolean replace) {
+        if (Build.VERSION.SDK_INT < 29) return null;
+        byte[] data = Store.toJson(new Store(c).load()).getBytes(StandardCharsets.UTF_8);
+        SharedPreferences p = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        ContentResolver cr = c.getContentResolver();
+        if (replace) {
+            String saved = p.getString("preupdate_uri", null);
+            if (saved != null) {
+                try (OutputStream out = cr.openOutputStream(Uri.parse(saved), "wt")) {
+                    if (out != null) { out.write(data); return Uri.parse(saved); }
+                } catch (Exception ignored) { }
+            }
+        }
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, replace ? "ellie-zaloha-pred-aktualizaci.json" : datedName());
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Ellie");
+            Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) return null;
+            try (OutputStream out = cr.openOutputStream(uri, "wt")) {
+                if (out != null) out.write(data);
+            }
+            if (replace) p.edit().putString("preupdate_uri", uri.toString()).commit();
+            return uri;
+        } catch (Exception e) {
+            return null;
+        }
+    }
 }
