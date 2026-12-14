@@ -5,7 +5,11 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 14\n"
+            "Verze 15\n"
+            + "• Čitelnější graf jídla: osa v ml, čára průměru, nahoře přehled (Ø mléko, příkrm, krmení), klepnutím na sloupec přesná čísla dne\n"
+            + "• Čitelnější graf teploty: za každý den jeden sloupek od nejnižší po nejvyšší teplotu, zelená / oranžová / červená (horečka), klepnutím všechna měření dne\n"
+            + "\n"
+            + "Verze 14\n"
             + "• Grafy mají posuvník: tahem prstem se posuneš na jiný týden nebo měsíc, slabé sloupky ukazují, kde jsou zápisy\n"
             + "\n"
             + "Verze 13\n"
