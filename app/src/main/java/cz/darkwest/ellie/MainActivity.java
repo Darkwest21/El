@@ -554,7 +554,7 @@ public class MainActivity extends Activity {
                 if (sum != null) title += "   " + Entry.ICONS[0] + " " + formatMl(sum);
                 if (sol != null) {
                     String u = solidUnit.get(day);
-                    title += (sum != null ? " · " : "   ") + Entry.ICONS[Entry.SOLID] + " " + formatNum(sol) + (u != null ? " " + u : "");
+                    title += (sum != null ? " · " : "   ") + Entry.ICONS[Entry.SOLID] + " " + formatNum(sol) + (u != null ? "\u00A0" + u : "");
                 }
                 rows.add(title);
                 lastDay = day;
@@ -581,7 +581,7 @@ public class MainActivity extends Activity {
     }
 
     static String formatMl(double v) {
-        return formatNum(v) + " ml";
+        return formatNum(v) + "\u00A0ml";
     }
 
     static String formatNum(double v) {
