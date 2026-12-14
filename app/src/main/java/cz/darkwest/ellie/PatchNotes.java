@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 24\n"
+            "Verze 25\n"
+            + "• Připomínka léku z druhého telefonu přijde po synchronizaci jen jako tichá notifikace (bez zvuku a vibrace), u zápisu je 🔕\n"
+            + "\n"
+            + "Verze 24\n"
             + "• Mazání podržením řádku (swipe zrušen)\n"
             + "• Profily: klepni na jméno nahoře, přidej další (např. Kvído) – každý má své zápisy a vlastní ikonku (👶 👩 👨 🐱 …)\n"
             + "• Synchronizace přenáší všechny profily najednou a po synchronizaci ukáže krátké shrnutí, co se kam doplnilo\n"

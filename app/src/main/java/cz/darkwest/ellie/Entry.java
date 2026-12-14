@@ -19,6 +19,8 @@ public class Entry {
     public int plan;
     /** Opakovat po tolika minutach (0 = neopakovat). */
     public int rep;
+    /** Telefon, ktery pripominku vytvoril (na ostatnich je ticha). */
+    public String dev = "";
 
     public Entry(long time, int type, String text) {
         this.time = time;
