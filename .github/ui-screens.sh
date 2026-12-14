@@ -18,4 +18,19 @@ start --ei look 2; shot 07_hlavni_svetly
 start --ei look 1; shot 08_hlavni_fialovy
 start --ei look 0 --es screen info; shot 09_info
 start --ei look 0 --es screen bug; shot 10_hlaseni_chyby
+start --ei look 0 --es screen temp; shot 11_graf_teploty
+start --ei look 0 --es screen icons; shot 12_vyber_ikonek
+start --ei look 0 --ez extras true; shot 13_vsechny_ikonky
+start --ei look 0 --ez night true; shot 14_nocni_rezim
+start --ez night false --ez extras false --ei look 0; sleep 2
+# smazani tahem: najde radek "hodně" a odtahne ho doleva
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
+Y=$(python3 -c "
+import re
+x=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
+m=re.search(r'text=\"hodně\"[^>]*bounds=\"\[\d+,(\d+)\]\[\d+,(\d+)\]',x)
+print((int(m.group(1))+int(m.group(2)))//2 if m else '')")
+echo "radek hodne y=$Y"
+[ -n "$Y" ] && adb shell input swipe 900 $Y 100 $Y 250
+sleep 1; adb exec-out screencap -p > screens/15_smazano_zpet.png
 ls -la screens
