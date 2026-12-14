@@ -5,12 +5,15 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 19\n"
+            "Verze 20\n"
+            + "• Čas a ikonky v seznamu jsou vždy přesně pod sebou\n"
+            + "• Lék má zase ikonku ⚕️\n"
+            + "\n"
+            + "Verze 19\n"
             + "• Při novém zápisu jde změnit i datum (📅, výchozí je dnes), vedle času 🕐\n"
             + "\n"
             + "Verze 18\n"
             + "• Tlačítka v okně zápisu opravená (nic se neořezává). Uložit se zvýrazní, až když něco změníš; pak okno nejde zavřít klepnutím vedle\n"
-            + "• Lék má ikonku 💊\n"
             + "\n"
             + "Verze 17\n"
             + "• Okno zápisu a úpravy má velká tlačítka Uložit / Zrušit / Smazat a nejde zavřít klepnutím vedle, aby se nic neuklikalo\n"
