@@ -171,9 +171,11 @@ public class MainActivity extends Activity {
     }
 
     /** Ikonky dole: zakladni, zapnute volitelne a nakonec poznamka. */
-    private List<Integer> barTypes() {
+    private List<Integer> barTypes() { return barTypes(this); }
+
+    static List<Integer> barTypes(android.content.Context c) {
         List<Integer> t = new ArrayList<>(java.util.Arrays.asList(0, 1, 2));
-        for (int x : Entry.EXTRAS) if (Look.prefs(this).getBoolean("extra_" + x, false)) t.add(x);
+        for (int x : Entry.EXTRAS) if (Look.prefs(c).getBoolean("extra_" + x, false)) t.add(x);
         t.add(3);
         return t;
     }
@@ -236,81 +238,7 @@ public class MainActivity extends Activity {
     }
 
     private void settings() {
-        String[] items = {"Zkontrolovat aktualizace", "🍼 Graf jídla", "🌡️ Graf teploty", "📥 Importovat poznámky", "Ikonky dole…",
-                (Look.night(this) ? "Noční režim: zapnutý" : "Noční režim: vypnutý"),
-                "Vzhled: " + Look.NAMES[Look.index(this)], "Obnovit zápisy ze zálohy"};
-        new AlertDialog.Builder(this)
-                .setTitle("Nastavení · verze " + BuildConfig.VERSION_NAME)
-                .setItems(items, (d, which) -> {
-                    if (which == 0) UpdateFlow.checkLoud(this);
-                    else if (which == 1) startActivity(new Intent(this, FoodActivity.class));
-                    else if (which == 2) startActivity(new Intent(this, TempActivity.class));
-                    else if (which == 3) startActivity(new Intent(this, ImportActivity.class));
-                    else if (which == 4) chooseIcons();
-                    else if (which == 5) { Look.setNight(this, !Look.night(this)); recreate(); }
-                    else if (which == 6) startActivity(new Intent(this, LookActivity.class));
-                    else restore();
-                })
-                .setNegativeButton("Zavřít", null)
-                .show();
-    }
-
-    /** Zapnuti volitelnych ikonek (spanek, kojeni, lek, vaha). */
-    private void chooseIcons() {
-        String[] names = new String[Entry.EXTRAS.length];
-        boolean[] on = new boolean[Entry.EXTRAS.length];
-        for (int i = 0; i < names.length; i++) {
-            int t = Entry.EXTRAS[i];
-            names[i] = Entry.ICONS[t] + "  " + Entry.NAMES[t];
-            on[i] = Look.prefs(this).getBoolean("extra_" + t, false);
-        }
-        new AlertDialog.Builder(this)
-                .setTitle("Další ikonky dole")
-                .setMultiChoiceItems(names, on, (d, i, checked) -> on[i] = checked)
-                .setPositiveButton("Uložit", (d, w) -> {
-                    android.content.SharedPreferences.Editor ed = Look.prefs(this).edit();
-                    for (int i = 0; i < on.length; i++) ed.putBoolean("extra_" + Entry.EXTRAS[i], on[i]);
-                    ed.commit();
-                    recreate();
-                })
-                .setNegativeButton("Zrušit", null)
-                .show();
-    }
-
-    static final int PICK_BACKUP = 41;
-
-    /** Vybere soubor zalohy (Download/Ellie/ellie-zaloha.json) a prida z nej chybejici zapisy. */
-    private void restore() {
-        new AlertDialog.Builder(this)
-                .setTitle("Obnovit zápisy")
-                .setMessage("Ellie si zápisy po každé změně sama zálohuje do složky Stažené soubory → Ellie (ellie-zaloha.json). "
-                        + "Vyber tento soubor a chybějící zápisy se doplní. Nic se nesmaže.")
-                .setPositiveButton("Vybrat soubor", (d, w) -> {
-                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                    i.addCategory(Intent.CATEGORY_OPENABLE);
-                    i.setType("*/*");
-                    try { startActivityForResult(i, PICK_BACKUP); } catch (Exception e) {
-                        android.widget.Toast.makeText(this, "Nejde otevřít výběr souboru.", android.widget.Toast.LENGTH_LONG).show();
-                    }
-                })
-                .setNegativeButton("Zrušit", null)
-                .show();
-    }
-
-    @Override
-    protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req != PICK_BACKUP || res != RESULT_OK || data == null || data.getData() == null) return;
-        String msg;
-        try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
-            String json = Updater.readAll(in);
-            int n = store.merge(json);
-            msg = n < 0 ? "Tohle není záloha Ellie." : n == 0 ? "Všechny zápisy už v aplikaci jsou." : "Obnoveno zápisů: " + n;
-        } catch (Exception e) {
-            msg = "Soubor se nepodařilo přečíst.";
-        }
-        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
-        refresh();
+        startActivity(new Intent(this, SettingsActivity.class));
     }
 
     /** Jen v testovaci (debug) verzi: ukazkova data a prime otevreni obrazovek pro screenshoty. */
@@ -346,11 +274,11 @@ public class MainActivity extends Activity {
         else if ("bug".equals(screen)) startActivity(new Intent(this, InfoActivity.class).putExtra("bug", true));
         else if ("new".equals(screen)) list.post(() -> write(0, null));
         else if ("edit".equals(screen)) list.postDelayed(() -> { if (entries != null && !entries.isEmpty()) edit(entries.get(entries.size() - 1)); }, 500);
-        else if ("settings".equals(screen)) list.post(this::settings);
+        else if ("settings".equals(screen)) settings();
         else if ("food".equals(screen)) startActivity(new Intent(this, FoodActivity.class));
         else if ("import".equals(screen)) startActivity(new Intent(this, ImportActivity.class).putExtra("demo", true));
         else if ("temp".equals(screen)) startActivity(new Intent(this, TempActivity.class));
-        else if ("icons".equals(screen)) list.post(this::chooseIcons);
+        else if ("icons".equals(screen)) startActivity(new Intent(this, SettingsActivity.class).putExtra("icons", true));
     }
 
     /** Hned po pulnoci znovu sestavi seznam, aby se objevil nadpis noveho dne. */

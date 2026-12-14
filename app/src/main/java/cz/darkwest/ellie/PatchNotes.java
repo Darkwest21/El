@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 11\n"
+            "Verze 12\n"
+            + "• Nové přehledné nastavení: skupiny Přehledy, Vzhled, Zápisy, Aplikace; noční režim s přepínačem\n"
+            + "\n"
+            + "Verze 11\n"
             + "• Import: K bez množství se zapíše jako lahvička (ne kojení)\n"
             + "\n"
             + "Verze 10\n"
