@@ -233,7 +233,7 @@ public class TempActivity extends Activity {
                 }
                 cal.setTimeInMillis(t0); cal.add(Calendar.DAY_OF_YEAR, i);
                 int dom = cal.get(Calendar.DAY_OF_MONTH);
-                if (days <= 7 || dom == 1 || dom % 5 == 0 || i == sel)
+                if (days <= 7 || i == sel || ((dom == 1 || dom % 5 == 0) && Math.abs(i - sel) > 1))
                     c.drawText(f.format(new Date(cal.getTimeInMillis())), cx, bottom + 17 * d, i == sel ? value : label);
             }
         }

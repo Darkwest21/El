@@ -265,7 +265,7 @@ public class FoodActivity extends Activity {
                     c.drawText(MainActivity.formatNum(tot), cx, bottom - hm - hs - 5 * d, value);
                 cal.setTimeInMillis(t0); cal.add(Calendar.DAY_OF_YEAR, i);
                 int dom = cal.get(Calendar.DAY_OF_MONTH);
-                if (n <= 7 || dom == 1 || dom % 5 == 0 || i == sel) {
+                if (n <= 7 || i == sel || ((dom == 1 || dom % 5 == 0) && Math.abs(i - sel) > 1)) {
                     Paint lp = i == sel ? value : label;
                     c.drawText(f.format(new Date(cal.getTimeInMillis())), cx, bottom + 17 * d, lp);
                 }
