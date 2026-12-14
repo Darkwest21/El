@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 16\n"
+            "Verze 17\n"
+            + "• Okno zápisu a úpravy má velká tlačítka Uložit / Zrušit / Smazat a nejde zavřít klepnutím vedle, aby se nic neuklikalo\n"
+            + "\n"
+            + "Verze 16\n"
             + "• Při novém zápisu je čas rovnou vyplněný a jde ho hned změnit klepnutím na 🕐\n"
             + "\n"
             + "Verze 15\n"
