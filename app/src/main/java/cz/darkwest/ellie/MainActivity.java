@@ -325,45 +325,69 @@ public class MainActivity extends Activity {
     private void write(int type, Entry unused) {
         final EditText input = textField(type, "");
         final int[] kind = {type};
-        // cas: predvyplneny ted, jde hned zmenit klepnutim
+        // datum a cas: predvyplnene (dnes, ted), jdou hned zmenit klepnutim
         final long[] picked = {-1};
-        final TextView clock = new TextView(this);
-        clock.setTextSize(16 * big);
-        clock.setTextColor(look.text);
-        clock.setGravity(Gravity.CENTER_VERTICAL);
-        clock.setPadding(dp(14), dp(8), dp(14), dp(8));
-        android.graphics.drawable.GradientDrawable cg = new android.graphics.drawable.GradientDrawable();
-        cg.setCornerRadius(dp(18));
-        cg.setStroke(dp(1), look.sub);
-        clock.setBackground(cg);
+        final boolean[] dateSet = {false};
+        final TextView dateChip = chip(), clock = chip();
+        dateChip.setContentDescription("Změnit datum");
         clock.setContentDescription("Změnit čas");
-        final Runnable showClock = () -> clock.setText("🕐  " + time(picked[0] < 0 ? System.currentTimeMillis() : picked[0])
-                + (picked[0] >= 0 && !dayKey(picked[0]).equals(dayKey(System.currentTimeMillis())) ? "  (včera)" : "") + "   ✎");
+        final Runnable showClock = () -> {
+            long t = picked[0] < 0 ? System.currentTimeMillis() : picked[0];
+            String day = dayKey(t).equals(dayKey(System.currentTimeMillis())) ? "Dnes"
+                    : new SimpleDateFormat("EE d. M.", CS).format(new Date(t));
+            dateChip.setText("📅  " + day);
+            clock.setText("🕐  " + time(t));
+        };
         showClock.run();
+        dateChip.setOnClickListener(v -> {
+            Calendar c = Calendar.getInstance();
+            if (picked[0] >= 0) c.setTimeInMillis(picked[0]);
+            new DatePickerDialog(this, (dp, y, m, day) -> {
+                Calendar n = Calendar.getInstance();
+                if (picked[0] >= 0) n.setTimeInMillis(picked[0]);
+                n.set(y, m, day);
+                n.set(Calendar.SECOND, 0);
+                n.set(Calendar.MILLISECOND, 0);
+                picked[0] = n.getTimeInMillis();
+                dateSet[0] = true;
+                showClock.run();
+                if (timeChanged != null) timeChanged.run();
+            }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show();
+        });
         clock.setOnClickListener(v -> {
             Calendar c = Calendar.getInstance();
             if (picked[0] >= 0) c.setTimeInMillis(picked[0]);
             new TimePickerDialog(this, (tp, h, min) -> {
                 Calendar n = Calendar.getInstance();
+                if (picked[0] >= 0) n.setTimeInMillis(picked[0]);
                 n.set(Calendar.HOUR_OF_DAY, h);
                 n.set(Calendar.MINUTE, min);
                 n.set(Calendar.SECOND, 0);
                 n.set(Calendar.MILLISECOND, 0);
-                if (n.getTimeInMillis() > System.currentTimeMillis() + 60000) n.add(Calendar.DAY_OF_YEAR, -1); // budouci cas = vcera
+                // budouci cas bez zvoleneho data = vcera (napr. zapis po pulnoci)
+                if (!dateSet[0] && n.getTimeInMillis() > System.currentTimeMillis() + 60000) n.add(Calendar.DAY_OF_YEAR, -1);
                 picked[0] = n.getTimeInMillis();
                 showClock.run();
                 if (timeChanged != null) timeChanged.run();
             }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show();
         });
+        LinearLayout when = new LinearLayout(this);
+        when.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        wl.setMargins(0, 0, dp(4), 0);
+        when.addView(dateChip, wl);
+        LinearLayout.LayoutParams wl2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        wl2.setMargins(dp(4), 0, 0, 0);
+        when.addView(clock, wl2);
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(8), dp(20), 0);
         if (type == Entry.MILK) box.addView(kindRow(kind, input));
         box.addView(input);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.setMargins(0, dp(8), 0, 0);
-        box.addView(clock, clp);
+        box.addView(when, clp);
         final AlertDialog d = new AlertDialog.Builder(this)
                 .setTitle(Entry.ICONS[type] + "  " + Entry.NAMES[type])
                 .setView(box)
@@ -512,6 +536,20 @@ public class MainActivity extends Activity {
     }
 
     private Runnable kindChanged, timeChanged;
+
+    /** Oramovane tlacitko s datem nebo casem v okne noveho zapisu. */
+    private TextView chip() {
+        TextView t = new TextView(this);
+        t.setTextSize(16 * big);
+        t.setTextColor(look.text);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(10), dp(9), dp(10), dp(9));
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setCornerRadius(dp(18));
+        g.setStroke(dp(1), look.sub);
+        t.setBackground(g);
+        return t;
+    }
 
     private void watch(EditText input, Buttons btn) {
         input.addTextChangedListener(new android.text.TextWatcher() {
