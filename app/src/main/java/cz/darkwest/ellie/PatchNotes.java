@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 20\n"
+            "Verze 21\n"
+            + "• ⚙ → Zálohy: zálohovat do souboru, obnovit ze zálohy a import textových poznámek na jednom místě\n"
+            + "\n"
+            + "Verze 20\n"
             + "• Čas a ikonky v seznamu jsou vždy přesně pod sebou\n"
             + "• Lék má zase ikonku ⚕️\n"
             + "\n"

@@ -18,7 +18,7 @@ import android.widget.Toast;
 
 /** Nastaveni jako panel zespodu: nahore rychla tlacitka (grafy, nocni rezim), pod tim seznam. */
 public class SettingsActivity extends Activity {
-    static final int PICK_BACKUP = 41;
+    static final int PICK_BACKUP = 41, SAVE_BACKUP = 42;
     private Look look;
 
     @Override
@@ -88,8 +88,7 @@ public class SettingsActivity extends Activity {
         StringBuilder icons = new StringBuilder();
         for (int t : MainActivity.barTypes(this)) icons.append(Entry.ICONS[t]).append(" ");
         row(root, "🩲", "Ikonky dole", icons.toString().trim(), v -> startActivity(new Intent(this, IconsActivity.class)));
-        row(root, "📥", "Importovat poznámky", null, v -> startActivity(new Intent(this, ImportActivity.class)));
-        row(root, "♻️", "Obnovit ze zálohy", null, v -> restore());
+        row(root, "💾", "Zálohy", "zálohovat, obnovit, import poznámek", v -> backups());
         row(root, "⬇️", "Aktualizace", "verze " + BuildConfig.VERSION_NAME, v -> UpdateFlow.checkLoud(this));
         View del = row(root, "🗑️", "Smazat všechny zápisy", null, v -> deleteAll());
         ((TextView) ((LinearLayout) del.getTag()).getChildAt(0)).setTextColor(0xFFE57373);
@@ -199,6 +198,31 @@ public class SettingsActivity extends Activity {
 
     private boolean replace;
 
+    /** Zalohy: ulozit zalohu, obnovit ze zalohy, importovat textove poznamky. */
+    private void backups() {
+        String[] items = {"💾  Zálohovat (uložit soubor)", "♻️  Obnovit ze zálohy", "📥  Importovat poznámky (text)"};
+        new AlertDialog.Builder(this)
+                .setTitle("Zálohy")
+                .setItems(items, (d, w) -> {
+                    if (w == 0) saveBackup();
+                    else if (w == 1) restore();
+                    else startActivity(new Intent(this, ImportActivity.class));
+                })
+                .setNegativeButton("Zavřít", null)
+                .show();
+    }
+
+    private void saveBackup() {
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/json");
+        String day = new java.text.SimpleDateFormat("yyyy-MM-dd", MainActivity.CS).format(new java.util.Date());
+        i.putExtra(Intent.EXTRA_TITLE, "ellie-zaloha-" + day + ".json");
+        try { startActivityForResult(i, SAVE_BACKUP); } catch (Exception e) {
+            Toast.makeText(this, "Nejde otevřít ukládání souboru.", Toast.LENGTH_LONG).show();
+        }
+    }
+
     /** Smazat vse: dvakrat potvrdit, podruhe cervene. */
     private void deleteAll() {
         new AlertDialog.Builder(this)
@@ -254,7 +278,20 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req != PICK_BACKUP || res != RESULT_OK || data == null || data.getData() == null) return;
+        if (res != RESULT_OK || data == null || data.getData() == null) return;
+        if (req == SAVE_BACKUP) {
+            java.util.List<Entry> list = new Store(this).load();
+            String m;
+            try (java.io.OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
+                out.write(Store.toJson(list).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                m = "Záloha uložena (" + list.size() + " zápisů).";
+            } catch (Exception e) {
+                m = "Zálohu se nepodařilo uložit.";
+            }
+            Toast.makeText(this, m, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (req != PICK_BACKUP) return;
         String msg;
         try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
             String json = Updater.readAll(in);
