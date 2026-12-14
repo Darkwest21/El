@@ -138,15 +138,52 @@ public class MainActivity extends Activity {
     }
 
     private void settings() {
-        String[] items = {"Zkontrolovat aktualizace", "Vzhled: " + Look.NAMES[Look.index(this)]};
+        String[] items = {"Zkontrolovat aktualizace", "Vzhled: " + Look.NAMES[Look.index(this)], "Obnovit zápisy ze zálohy"};
         new AlertDialog.Builder(this)
                 .setTitle("Nastavení · verze " + BuildConfig.VERSION_NAME)
                 .setItems(items, (d, which) -> {
                     if (which == 0) UpdateFlow.checkLoud(this);
-                    else startActivity(new Intent(this, LookActivity.class));
+                    else if (which == 1) startActivity(new Intent(this, LookActivity.class));
+                    else restore();
                 })
                 .setNegativeButton("Zavřít", null)
                 .show();
+    }
+
+    static final int PICK_BACKUP = 41;
+
+    /** Vybere soubor zalohy (Download/Ellie/ellie-zaloha.json) a prida z nej chybejici zapisy. */
+    private void restore() {
+        new AlertDialog.Builder(this)
+                .setTitle("Obnovit zápisy")
+                .setMessage("Ellie si zápisy po každé změně sama zálohuje do složky Stažené soubory → Ellie (ellie-zaloha.json). "
+                        + "Vyber tento soubor a chybějící zápisy se doplní. Nic se nesmaže.")
+                .setPositiveButton("Vybrat soubor", (d, w) -> {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    try { startActivityForResult(i, PICK_BACKUP); } catch (Exception e) {
+                        android.widget.Toast.makeText(this, "Nejde otevřít výběr souboru.", android.widget.Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("Zrušit", null)
+                .show();
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK_BACKUP || res != RESULT_OK || data == null || data.getData() == null) return;
+        String msg;
+        try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
+            String json = Updater.readAll(in);
+            int n = store.merge(json);
+            msg = n < 0 ? "Tohle není záloha Ellie." : n == 0 ? "Všechny zápisy už v aplikaci jsou." : "Obnoveno zápisů: " + n;
+        } catch (Exception e) {
+            msg = "Soubor se nepodařilo přečíst.";
+        }
+        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
+        refresh();
     }
 
     /** Jen v testovaci (debug) verzi: ukazkova data a prime otevreni obrazovek pro screenshoty. */
