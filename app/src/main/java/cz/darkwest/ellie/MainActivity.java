@@ -377,6 +377,7 @@ public class MainActivity extends Activity {
             }
             return false;
         });
+        solidButtons(d);
         d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
         d.show();
         input.requestFocus();
@@ -467,7 +468,7 @@ public class MainActivity extends Activity {
         box.addView(input);
         box.addView(timeRow);
 
-        new AlertDialog.Builder(this)
+        AlertDialog ed = new AlertDialog.Builder(this)
                 .setTitle(e.icon() + "  Upravit záznam")
                 .setView(box)
                 .setPositiveButton("Uložit", (dlg, w) -> {
@@ -496,7 +497,51 @@ public class MainActivity extends Activity {
                         .setNegativeButton("Zrušit", null)
                         .show())
                 .setNegativeButton("Zrušit", null)
-                .show();
+                .create();
+        solidButtons(ed);
+        ed.show();
+    }
+
+    /**
+     * Okno zapisu jde zavrit jen tlacitkem (ne klepnutim vedle ani zpet), aby se nic neuklikalo.
+     * Ulozit je plne barevne, Zrusit obrysove, Smazat cervene.
+     */
+    private void solidButtons(AlertDialog d) {
+        d.setCancelable(false);
+        d.setCanceledOnTouchOutside(false);
+        d.setOnShowListener(x -> {
+            int[] which = {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL};
+            for (int w : which) {
+                Button b = d.getButton(w);
+                if (b == null || b.getVisibility() != View.VISIBLE) continue;
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+                g.setCornerRadius(dp(22));
+                int fg;
+                if (w == AlertDialog.BUTTON_POSITIVE) {
+                    g.setColor(look.header);
+                    fg = Look.isLight(look.header) ? 0xFF111111 : 0xFFFFFFFF;
+                } else if (w == AlertDialog.BUTTON_NEGATIVE) {
+                    g.setColor(0x00000000);
+                    g.setStroke(dp(2), look.sub);
+                    fg = look.text;
+                } else {
+                    g.setColor(0x00000000);
+                    g.setStroke(dp(2), 0xFFE53935);
+                    fg = 0xFFEF5350;
+                }
+                b.setBackground(g);
+                b.setTextColor(fg);
+                b.setTextSize(16);
+                b.setAllCaps(false);
+                b.setTypeface(Typeface.DEFAULT_BOLD);
+                b.setMinHeight(dp(48));
+                b.setMinWidth(dp(96));
+                b.setPadding(dp(18), 0, dp(18), 0);
+                ViewGroup.LayoutParams lp = b.getLayoutParams();
+                if (lp instanceof ViewGroup.MarginLayoutParams) ((ViewGroup.MarginLayoutParams) lp).setMargins(dp(6), dp(4), dp(6), dp(8));
+                b.setLayoutParams(lp);
+            }
+        });
     }
 
     private EditText textField(int type, String text) {
