@@ -5,7 +5,16 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 25\n"
+            "Verze 26\n"
+            + "• Dávka léku: Kusy, nebo Část 1/… a číslo dopíšeš sám\n"
+            + "• Opakování ručně po dnech, hodinách a minutách\n"
+            + "• Lék zadaný zpětně doplní všechny propadlé dávky k odfajfkování a další budoucí\n"
+            + "• Podržením dávky: smazat jen tuto, nebo ukončit opakování\n"
+            + "• Profily: šipky ◀ ▶ hned přepnou, klepnutí na jméno otevře nastavení profilu\n"
+            + "• ⚙ → Upozornění na léky: zvuk, hlasitost, vibrace, opakovat dokud nepotvrdíš, odložit o nastavený čas\n"
+            + "• Každá dávka má vlastní upozornění s tlačítky ✓ Podáno a Odložit\n"
+            + "\n"
+            + "Verze 25\n"
             + "• Připomínka léku z druhého telefonu přijde po synchronizaci jen jako tichá notifikace (bez zvuku a vibrace), u zápisu je 🔔🔇 (vlastní připomínka 🔔🔊)\n"
             + "\n"
             + "Verze 24\n"
