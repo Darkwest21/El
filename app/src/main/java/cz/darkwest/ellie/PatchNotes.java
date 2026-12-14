@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 30\n"
+            "Verze 31\n"
+            + "• Oprava pádu po klepnutí na lahvičku a další ikonky\n"
+            + "\n"
+            + "Verze 30\n"
             + "• Okno léku jako dřív: Opakovat a připomenout každých přímo v okně\n"
             + "• Od se předvyplní časem dávky (jde změnit), Do kdy má čas předvyplněný – vybereš jen den\n"
             + "• Připomenout předem (hodiny a minuty)\n"

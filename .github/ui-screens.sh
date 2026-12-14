@@ -24,6 +24,9 @@ start --ei look 0 --es screen new; shot 02_novy_zaznam
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 start --ei look 0 --es screen med_new; sleep 1; adb shell input text "Paralen"; tapt "Část"; sleep 1; adb shell input text "4"; tapt "Opakovat a připomenout každých"; adb shell input keyevent KEYCODE_BACK; sleep 1; shot 02b_novy_lek
 tapt "Uložit"; sleep 1; shot 02c_lek_ulozen
+start --ei look 0 --es screen med_new; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 1; tapt "Nastavená opakování"; sleep 2; shot 02c2_nastavene
+tapt "💊  Paralen · 1/4"; sleep 2; shot 02c3_nastavene_uprava
+adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
 start --ei look 0 --es screen medtest; sleep 3; shot 02e_lek_zpetne
 adb shell cmd statusbar expand-notifications; sleep 2; shot 02f_upozorneni
 adb shell cmd statusbar collapse; sleep 1
