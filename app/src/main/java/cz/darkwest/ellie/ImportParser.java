@@ -113,7 +113,7 @@ public final class ImportParser {
         String durText = dur >= 0 ? dur + " min" : d.minutes > 0 ? d.minutes + " min" : "";
         switch (kind) {
             case FEED:
-                if (d.amounts.isEmpty()) add(r, at, new Item(at, Entry.BREAST, durText));
+                if (d.amounts.isEmpty()) add(r, at, new Item(at, Entry.MILK, durText)); // bez ml = lahvicka bez mnozstvi
                 else for (Object[] a : d.amounts) add(r, at, new Item(at, (Integer) a[0], (String) a[1]));
                 break;
             case DIAPER: case PEE: {

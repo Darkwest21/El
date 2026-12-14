@@ -53,7 +53,7 @@ public class ImportActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(12), dp(16), dp(24));
 
-        TextView help = text("Vlož poznámky tak, jak je máš (česky i rusky). Rozpozná se K = krmení, P = přebalení, "
+        TextView help = text("Vlož poznámky tak, jak je máš (česky i rusky). Rozpozná se K = krmení (lahvička), P = přebalení, "
                 + "teplota, čůrání, kakání, koupání, ml mléka a Nutrilonu. Dny se poznají podle přechodu přes půlnoc.", 14, look.sub);
         root.addView(help);
 
