@@ -511,6 +511,7 @@ public class MainActivity extends Activity {
             Entry next = new Entry(t + every * 60000L, Entry.MED, text);
             next.plan = 1;
             next.rep = every;
+            next.dev = Reminders.dev(this);
             entries.add(next);
             askNotifications();
         }
@@ -534,6 +535,7 @@ public class MainActivity extends Activity {
                 Entry next = new Entry(base + cur.rep * 60000L, Entry.MED, cur.text);
                 next.plan = 1;
                 next.rep = cur.rep;
+                next.dev = Reminders.dev(this);
                 boolean exists = false;
                 for (Entry x : entries) if (x.plan == 1 && x.text.equals(next.text) && x.time > cur.time) exists = true;
                 if (!exists) entries.add(next);
@@ -1083,11 +1085,11 @@ public class MainActivity extends Activity {
                         tt.setPaintFlags(tt.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
                         tt.setTextColor(look.sub);
                     } else if (e.time <= System.currentTimeMillis()) {
-                        tt.setText("❗ " + e.text);
+                        tt.setText("❗ " + Reminders.bell(MainActivity.this, e) + " " + e.text);
                         tt.setTextColor(0xFFEF5350);
                         ti.setTextColor(0xFFEF5350);
                     } else {
-                        tt.setText("⏰ " + e.text);
+                        tt.setText(Reminders.bell(MainActivity.this, e) + " " + e.text);
                         tt.setTextColor(look.sub);
                     }
                 }

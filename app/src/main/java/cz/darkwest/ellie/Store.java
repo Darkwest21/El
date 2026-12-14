@@ -268,6 +268,7 @@ public class Store {
                 e.mod = o.optLong("m", e.time);
                 e.plan = o.optInt("p", 0);
                 e.rep = o.optInt("r", 0);
+                e.dev = o.optString("d", "");
                 list.add(e);
             }
             return list;
@@ -287,6 +288,7 @@ public class Store {
                 if (e.mod != e.time) o.put("m", e.mod);
                 if (e.plan != 0) o.put("p", e.plan);
                 if (e.rep != 0) o.put("r", e.rep);
+                if (!e.dev.isEmpty()) o.put("d", e.dev);
                 arr.put(o);
             }
         } catch (Exception ignored) { }
