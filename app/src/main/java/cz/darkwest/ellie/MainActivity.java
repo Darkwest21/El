@@ -465,11 +465,15 @@ public class MainActivity extends Activity {
             fromFollows = repeatSection(box, mr);
         }
         final Runnable follow = fromFollows;
-        final android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        scroll.addView(box);
+        View content = box;
+        if (type == Entry.MED) { // dlouhe okno leku: posouvat
+            android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+            scroll.addView(box);
+            content = scroll;
+        }
         final AlertDialog d = new AlertDialog.Builder(this)
                 .setCustomTitle(dialogTitle(type))
-                .setView(type == Entry.MED ? scroll : box)
+                .setView(content)
                 .create();
         final Buttons btn = new Buttons(d, box, null);
         final Runnable save = () -> {
