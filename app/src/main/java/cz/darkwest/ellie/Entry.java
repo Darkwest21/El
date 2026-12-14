@@ -3,7 +3,7 @@ package cz.darkwest.ellie;
 /** Jeden zaznam: kdy, jaka ikonka a co bylo napsano. */
 public class Entry {
     // 0-3 zakladni (poradi se nesmi menit, je ulozene v zapisech), 4-7 volitelne, 8 prikrm (vybira se pod lahvickou)
-    public static final String[] ICONS = {"🍼", "💩", "🌡️", "📝", "😴", "🤱", "⚕️", "⚖️", "🥣", "🩲"};
+    public static final String[] ICONS = {"🍼", "💩", "🌡️", "📝", "😴", "🤱", "💊", "⚖️", "🥣", "🩲"};
     public static final String[] NAMES = {"Lahvička", "Hovínko", "Teplota", "Poznámka", "Spánek", "Kojení", "Lék", "Váha", "Příkrm", "Přebalení"};
     public static final String[] HINTS = {"např. 120 ml", "poznámka (nepovinné)", "např. 37,2 °C", "poznámka",
             "např. 1 h 30 min", "např. levý, 15 min", "např. Nurofen, BioGaia, Oko", "např. 5,2 kg", "např. 80 g", "např. čůrání"};
