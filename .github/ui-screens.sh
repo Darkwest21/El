@@ -4,6 +4,9 @@ set -x
 APK=app/build/outputs/apk/debug/app-debug.apk
 PKG=cz.darkwest.ellie
 mkdir -p screens
+adb shell settings put global hide_error_dialogs 1
+sleep 30
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb install -r "$APK"
 adb shell settings put system time_12_24 24
 shot() { sleep 3; adb exec-out screencap -p > "screens/$1.png"; }
