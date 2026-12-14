@@ -293,6 +293,9 @@ public class MainActivity extends Activity {
             store.save(d);
         }
         String screen = i.getStringExtra("screen");
+        // jen jednou: po recreate() se uz znovu neotevira ani neprepisuje demo
+        i.removeExtra("screen");
+        i.removeExtra("demo");
         if ("look".equals(screen)) startActivity(new Intent(this, LookActivity.class));
         else if ("info".equals(screen)) startActivity(new Intent(this, InfoActivity.class));
         else if ("bug".equals(screen)) startActivity(new Intent(this, InfoActivity.class).putExtra("bug", true));
