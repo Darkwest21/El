@@ -3,7 +3,7 @@ plugins {
 }
 
 // Cislo verze bere z GitHub Actions (cislo behu), lokalne 1.
-def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+def buildNumber = (System.getenv('ELLIE_BUILD_NUMBER') ?: System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
 
 android {
     namespace 'cz.darkwest.ellie'

@@ -70,7 +70,7 @@ jobs:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'ellie' }}
           # vyssi cislo verze nez posledni vydani, aby slo o skutecnou aktualizaci
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}9999
+          ELLIE_BUILD_NUMBER: ${{ github.run_number }}9999
         run: chmod +x gradlew && ./gradlew assembleRelease && cp app/build/outputs/apk/release/app-release.apk new.apk
       - name: Download last released APK
         env:
