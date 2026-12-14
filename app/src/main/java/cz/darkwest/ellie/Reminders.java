@@ -43,7 +43,7 @@ public class Reminders extends BroadcastReceiver {
         PendingIntent pi = PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CHANNEL) : new Notification.Builder(c);
         nb.setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle("⚕️ Čas na lék")
+                .setContentTitle("💊 Čas na lék")
                 .setContentText(text)
                 .setContentIntent(pi)
                 .setAutoCancel(true);
