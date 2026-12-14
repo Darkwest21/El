@@ -49,7 +49,7 @@ adb shell "run-as cz.darkwest.ellie mkdir -p files"
 adb shell "cat /data/local/tmp/import.txt | run-as cz.darkwest.ellie sh -c 'cat > files/import.txt'"
 adb shell "run-as cz.darkwest.ellie ls -la files" 
 start --ei look 0 --es screen import; sleep 2; shot 17_import_nahled
-adb shell input swipe 540 1800 540 500 300; shot 18_import_nahled_dole
+sleep 2; for k in 1 2 3; do adb shell input swipe 540 2000 540 400 500; sleep 1; done; shot 18_import_nahled_dole
 # klepnout na Importovat
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
 XY=$(python3 -c "
