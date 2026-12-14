@@ -66,7 +66,7 @@ public class MedActivity extends Activity {
         if (t.isEmpty()) return "Lék";
         String first = t.split("\\s+")[0];
         if (first.equalsIgnoreCase("Oko")) return "Oko (kapky)";
-        return Character.toUpperCase(first.charAt(0)) + first.substring(1).toLowerCase(MainActivity.CS);
+        return Character.toUpperCase(first.charAt(0)) + first.substring(1);
     }
 
     private void show(long t0, int days) {
