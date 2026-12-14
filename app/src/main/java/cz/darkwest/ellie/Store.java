@@ -74,6 +74,11 @@ public class Store {
     public int merge(String json) {
         List<Entry> in = parse(json);
         if (in == null) return -1;
+        return addAll(in);
+    }
+
+    /** Prida zaznamy, ktere jeste nejsou (stejny cas a typ). Nic nesmaze. */
+    public int addAll(List<Entry> in) {
         List<Entry> cur = load();
         int added = 0;
         outer:
