@@ -89,6 +89,7 @@ public class SettingsActivity extends Activity {
         for (int t : MainActivity.barTypes(this)) icons.append(Entry.ICONS[t]).append(" ");
         row(root, "🩲", "Ikonky dole", icons.toString().trim(), v -> startActivity(new Intent(this, IconsActivity.class)));
         row(root, "💾", "Zálohy", "zálohovat, obnovit, import poznámek", v -> backups());
+        row(root, "📶", "Synchronizace (Wi-Fi)", Sync.status(this), v -> sync());
         row(root, "⬇️", "Aktualizace", "verze " + BuildConfig.VERSION_NAME, v -> UpdateFlow.checkLoud(this));
         View del = row(root, "🗑️", "Smazat všechny zápisy", null, v -> deleteAll());
         ((TextView) ((LinearLayout) del.getTag()).getChildAt(0)).setTextColor(0xFFE57373);
@@ -197,6 +198,80 @@ public class SettingsActivity extends Activity {
     }
 
     private boolean replace;
+
+    /** Sparovani s druhym telefonem a synchronizace pres stejnou Wi-Fi. */
+    private void sync() {
+        if (!Sync.paired(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("📶 Synchronizace přes Wi-Fi")
+                    .setMessage("Zápisy se budou samy slučovat s druhým telefonem, když budete na stejné Wi-Fi. "
+                            + "Nic nejde přes internet.\n\nSpárování: na jednom telefonu klepni „Zobrazit kód“, "
+                            + "na druhém „Zadat kód“ a opiš ho.")
+                    .setPositiveButton("Zobrazit kód", (d, w) -> {
+                        String code = Sync.newCode();
+                        Sync.pair(this, code);
+                        Sync.get(this).start(null); // at nas druhy telefon najde, zatimco se kod opisuje
+                        new AlertDialog.Builder(this)
+                                .setTitle("Kód pro druhý telefon")
+                                .setMessage("\n" + code + "\n\nNa druhém telefonu: ⚙ → Synchronizace → Zadat kód.")
+                                .setPositiveButton("Hotovo", (d2, w2) -> build())
+                                .setCancelable(false)
+                                .show();
+                    })
+                    .setNeutralButton("Zadat kód", (d, w) -> enterCode())
+                    .setNegativeButton("Zavřít", null)
+                    .show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("📶 Synchronizace přes Wi-Fi")
+                .setMessage("Spárováno (kód " + Sync.code(this) + ").\n\nSynchronizuje se samo po otevření Ellie, "
+                        + "když jsou oba telefony na stejné Wi-Fi a na druhém je Ellie otevřená.\n\nStav: " + Sync.status(this))
+                .setPositiveButton("Synchronizovat teď", (d, w) -> {
+                    Toast.makeText(this, "Hledám druhý telefon…", Toast.LENGTH_SHORT).show();
+                    Sync.get(this).syncNow((n, err) -> {
+                        Toast.makeText(getApplicationContext(), err != null ? err
+                                : n == 0 ? "Hotovo, vše už bylo stejné." : "Hotovo, změn: " + n, Toast.LENGTH_LONG).show();
+                        Look.prefs(this).edit().putLong("stamp", System.currentTimeMillis()).commit();
+                        build();
+                    });
+                })
+                .setNeutralButton("Zrušit spárování", (d, w) -> new AlertDialog.Builder(this)
+                        .setMessage("Zrušit spárování s druhým telefonem? Zápisy zůstanou.")
+                        .setPositiveButton("Zrušit spárování", (d2, w2) -> { Sync.unpair(this); build(); })
+                        .setNegativeButton("Ne", null)
+                        .show())
+                .setNegativeButton("Zavřít", null)
+                .show();
+    }
+
+    private void enterCode() {
+        android.widget.EditText in = new android.widget.EditText(this);
+        in.setHint("např. K7QM-3WZD");
+        in.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(in);
+        new AlertDialog.Builder(this)
+                .setTitle("Kód z druhého telefonu")
+                .setView(box)
+                .setPositiveButton("Spárovat", (d, w) -> {
+                    if (Sync.pair(this, in.getText().toString())) {
+                        Toast.makeText(this, "Spárováno. Synchronizuji…", Toast.LENGTH_SHORT).show();
+                        Sync.get(this).syncNow((n, err) -> {
+                            Toast.makeText(getApplicationContext(), err != null ? err
+                                    : "Synchronizováno, změn: " + n, Toast.LENGTH_LONG).show();
+                            Look.prefs(this).edit().putLong("stamp", System.currentTimeMillis()).commit();
+                        });
+                        build();
+                    } else {
+                        Toast.makeText(this, "Kód má 8 znaků (např. K7QM-3WZD).", Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("Zrušit", null)
+                .show();
+    }
 
     /** Zalohy: ulozit zalohu, obnovit ze zalohy, importovat textove poznamky. */
     private void backups() {

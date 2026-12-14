@@ -24,13 +24,15 @@ import java.util.List;
  */
 public class Store {
     private final Context ctx;
-    private final AtomicFile file, prev;
+    private final AtomicFile file, prev, tombs;
+    static final Object LOCK = new Object();
     private static boolean loadFailed = false;
 
     public Store(Context context) {
         ctx = context.getApplicationContext();
         file = new AtomicFile(new File(ctx.getFilesDir(), "entries.json"));
         prev = new AtomicFile(new File(ctx.getFilesDir(), "entries.prev.json"));
+        tombs = new AtomicFile(new File(ctx.getFilesDir(), "deleted.json"));
     }
 
     public List<Entry> load() {
@@ -56,7 +58,32 @@ public class Store {
     }
 
     public void save(List<Entry> list) {
-        if (loadFailed && list.isEmpty()) return; // pojistka proti prepsani nectiteho souboru
+        synchronized (LOCK) {
+            if (loadFailed && list.isEmpty()) return; // pojistka proti prepsani nectiteho souboru
+            // kvuli synchronizaci: co zmizelo, je smazane; co se zmenilo, ma novy cas zmeny
+            List<Entry> cur = file.getBaseFile().exists() ? read(file) : null;
+            if (cur != null) {
+                long now = System.currentTimeMillis();
+                java.util.Map<String, Entry> old = new java.util.HashMap<>();
+                for (Entry c : cur) old.put(c.key(), c);
+                java.util.Set<String> keep = new java.util.HashSet<>();
+                for (Entry e : list) {
+                    keep.add(e.key());
+                    Entry c = old.get(e.key());
+                    if (c == null) e.mod = Math.max(e.mod, now);
+                    else if (!c.text.equals(e.text)) e.mod = now;
+                    else e.mod = Math.max(e.mod, c.mod);
+                }
+                java.util.Map<String, Long> dead = readTombs();
+                boolean changed = false;
+                for (Entry c : cur) if (!keep.contains(c.key())) { dead.put(c.key(), now); changed = true; }
+                if (changed) writeTombs(dead);
+            }
+            writeEntries(list);
+        }
+    }
+
+    private void writeEntries(List<Entry> list) {
         String json = toJson(list);
         // predchozi verze jako zaloha
         if (file.getBaseFile().exists()) {
@@ -75,6 +102,99 @@ public class Store {
         List<Entry> in = parse(json);
         if (in == null) return -1;
         return addAll(in);
+    }
+
+    // ---- synchronizace ----
+
+    java.util.Map<String, Long> readTombs() {
+        java.util.Map<String, Long> m = new java.util.HashMap<>();
+        if (!tombs.getBaseFile().exists()) return m;
+        try {
+            JSONArray a = new JSONArray(new String(tombs.readFully(), StandardCharsets.UTF_8));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                m.put(o.getString("k"), o.getLong("d"));
+            }
+        } catch (Exception ignored) { }
+        return m;
+    }
+
+    private void writeTombs(java.util.Map<String, Long> m) {
+        JSONArray a = new JSONArray();
+        try {
+            for (java.util.Map.Entry<String, Long> x : m.entrySet()) {
+                JSONObject o = new JSONObject();
+                o.put("k", x.getKey());
+                o.put("d", x.getValue());
+                a.put(o);
+            }
+        } catch (Exception ignored) { }
+        write(tombs, a.toString());
+    }
+
+    /** Vsechny zapisy a smazane klice jako JSON pro druhy telefon. */
+    public String syncState() {
+        synchronized (LOCK) {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("e", new JSONArray(toJson(load())));
+                JSONArray d = new JSONArray();
+                for (java.util.Map.Entry<String, Long> x : readTombs().entrySet())
+                    d.put(new JSONObject().put("k", x.getKey()).put("d", x.getValue()));
+                o.put("d", d);
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+    }
+
+    /**
+     * Slouci stav z druheho telefonu: zapis se stejnym casem a typem vyhraje ten novejsi,
+     * smazane zapisy se smazou i tady. Vrati pocet zmen (pridane + smazane + upravene), -1 pri chybe.
+     */
+    public int syncMerge(String json) {
+        synchronized (LOCK) {
+            try {
+                JSONObject o = new JSONObject(json);
+                List<Entry> remote = parse(o.getJSONArray("e").toString());
+                if (remote == null) return -1;
+                java.util.Map<String, Long> dead = readTombs();
+                JSONArray d = o.optJSONArray("d");
+                if (d != null) for (int i = 0; i < d.length(); i++) {
+                    JSONObject x = d.getJSONObject(i);
+                    String k = x.getString("k");
+                    long t = x.getLong("d");
+                    Long mine = dead.get(k);
+                    if (mine == null || mine < t) dead.put(k, t);
+                }
+                List<Entry> local = load();
+                java.util.LinkedHashMap<String, Entry> all = new java.util.LinkedHashMap<>();
+                for (Entry e : local) all.put(e.key(), e);
+                int changes = 0;
+                for (Entry e : remote) {
+                    Entry c = all.get(e.key());
+                    if (c == null || e.mod > c.mod) {
+                        Long t = dead.get(e.key());
+                        if (t != null && t >= e.mod) continue;
+                        if (c == null || !c.text.equals(e.text)) changes++;
+                        all.put(e.key(), e);
+                    }
+                }
+                List<Entry> out = new ArrayList<>();
+                for (Entry e : all.values()) {
+                    Long t = dead.get(e.key());
+                    if (t != null && t >= e.mod) { if (local.contains(e)) changes++; continue; }
+                    out.add(e);
+                }
+                Collections.sort(out, (a, b) -> Long.compare(a.time, b.time));
+                writeTombs(dead);
+                if (changes > 0) writeEntries(out);
+                return changes;
+            } catch (Exception e) {
+                return -1;
+            }
+        }
     }
 
     /** Smaze vsechny zapisy (predchozi stav zustane jen v entries.prev.json). */
@@ -131,7 +251,9 @@ public class Store {
             List<Entry> list = new ArrayList<>();
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.getJSONObject(i);
-                list.add(new Entry(o.getLong("t"), o.getInt("k"), o.optString("x", "")));
+                Entry e = new Entry(o.getLong("t"), o.getInt("k"), o.optString("x", ""));
+                e.mod = o.optLong("m", e.time);
+                list.add(e);
             }
             return list;
         } catch (Exception e) {
@@ -147,6 +269,7 @@ public class Store {
                 o.put("t", e.time);
                 o.put("k", e.type);
                 o.put("x", e.text);
+                if (e.mod != e.time) o.put("m", e.mod);
                 arr.put(o);
             }
         } catch (Exception ignored) { }

@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 21\n"
+            "Verze 22\n"
+            + "• 📶 Synchronizace s druhým telefonem přes stejnou Wi-Fi (⚙ → Synchronizace): spárování kódem, bez internetu a bez účtu, data jdou šifrovaně; slučují se i úpravy a smazání\n"
+            + "\n"
+            + "Verze 21\n"
             + "• ⚙ → Zálohy: zálohovat do souboru, obnovit ze zálohy a import textových poznámek na jednom místě\n"
             + "\n"
             + "Verze 20\n"
