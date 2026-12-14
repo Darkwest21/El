@@ -352,6 +352,7 @@ public class MainActivity extends Activity {
                 if (n.getTimeInMillis() > System.currentTimeMillis() + 60000) n.add(Calendar.DAY_OF_YEAR, -1); // budouci cas = vcera
                 picked[0] = n.getTimeInMillis();
                 showClock.run();
+                if (timeChanged != null) timeChanged.run();
             }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show();
         });
 
@@ -366,9 +367,12 @@ public class MainActivity extends Activity {
         final AlertDialog d = new AlertDialog.Builder(this)
                 .setTitle(Entry.ICONS[type] + "  " + Entry.NAMES[type])
                 .setView(box)
-                .setPositiveButton("Uložit", (dlg, w) -> add(kind[0], input.getText().toString(), picked[0]))
-                .setNegativeButton("Zrušit", null)
                 .create();
+        final Buttons btn = new Buttons(d, box, null);
+        btn.save.setOnClickListener(v -> { add(kind[0], input.getText().toString(), picked[0]); d.dismiss(); });
+        watch(input, btn);
+        kindChanged = btn::dirty;
+        timeChanged = btn::dirty;
         input.setOnEditorActionListener((v, actionId, ev) -> {
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 add(kind[0], input.getText().toString(), picked[0]);
@@ -377,7 +381,6 @@ public class MainActivity extends Activity {
             }
             return false;
         });
-        solidButtons(d);
         d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
         d.show();
         input.requestFocus();
@@ -411,7 +414,7 @@ public class MainActivity extends Activity {
             b.setGravity(Gravity.CENTER);
             b.setPadding(dp(8), dp(10), dp(8), dp(10));
             b.setContentDescription(t == Entry.MILK ? "Mléko" : "Příkrm");
-            b.setOnClickListener(v -> { kind[0] = t; paint.run(); });
+            b.setOnClickListener(v -> { kind[0] = t; paint.run(); if (kindChanged != null) kindChanged.run(); });
             btn[i] = b;
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             lp.setMargins(i == 0 ? 0 : dp(6), 0, i == 0 ? dp(6) : 0, 0);
@@ -448,11 +451,13 @@ public class MainActivity extends Activity {
             when.set(Calendar.MONTH, m);
             when.set(Calendar.DAY_OF_MONTH, day);
             show.run();
+            if (timeChanged != null) timeChanged.run();
         }, when.get(Calendar.YEAR), when.get(Calendar.MONTH), when.get(Calendar.DAY_OF_MONTH)).show());
         time.setOnClickListener(v -> new TimePickerDialog(this, (tp, h, min) -> {
             when.set(Calendar.HOUR_OF_DAY, h);
             when.set(Calendar.MINUTE, min);
             show.run();
+            if (timeChanged != null) timeChanged.run();
         }, when.get(Calendar.HOUR_OF_DAY), when.get(Calendar.MINUTE), true).show());
 
         LinearLayout timeRow = new LinearLayout(this);
@@ -468,80 +473,131 @@ public class MainActivity extends Activity {
         box.addView(input);
         box.addView(timeRow);
 
-        AlertDialog ed = new AlertDialog.Builder(this)
+        final AlertDialog ed = new AlertDialog.Builder(this)
                 .setTitle(e.icon() + "  Upravit záznam")
                 .setView(box)
-                .setPositiveButton("Uložit", (dlg, w) -> {
-                    e.text = input.getText().toString().trim();
-                    e.type = kind[0];
-                    long keep = e.time % 60000; // sekundy: zachova poradi v ramci minuty
-                    when.set(Calendar.SECOND, 0);
-                    when.set(Calendar.MILLISECOND, 0);
-                    e.time = when.getTimeInMillis() + keep;
-                    store.save(entries);
-                    refresh(); // znovu seradi podle casu (i do jineho dne)
-                    int pos = -1;
-                    for (int i = 0; i < rows.size(); i++) {
-                        Object o = rows.get(i);
-                        if (o instanceof Entry && ((Entry) o).time == e.time && ((Entry) o).type == e.type) { pos = i; break; }
-                    }
-                    if (pos >= 0) { final int p2 = pos; list.post(() -> list.setSelection(Math.max(0, p2 - 2))); }
-                })
-                .setNeutralButton("Smazat", (dlg, w) -> new AlertDialog.Builder(this)
-                        .setMessage("Opravdu smazat tento záznam?")
-                        .setPositiveButton("Smazat", (d2, w2) -> {
-                            entries.remove(e);
-                            store.save(entries);
-                            refresh();
-                        })
-                        .setNegativeButton("Zrušit", null)
-                        .show())
-                .setNegativeButton("Zrušit", null)
                 .create();
-        solidButtons(ed);
+        final Buttons btn = new Buttons(ed, box, "Smazat");
+        watch(input, btn);
+        kindChanged = btn::dirty;
+        timeChanged = btn::dirty;
+        btn.save.setOnClickListener(v -> {
+            ed.dismiss();
+            e.text = input.getText().toString().trim();
+            e.type = kind[0];
+            long keep = e.time % 60000; // sekundy: zachova poradi v ramci minuty
+            when.set(Calendar.SECOND, 0);
+            when.set(Calendar.MILLISECOND, 0);
+            e.time = when.getTimeInMillis() + keep;
+            store.save(entries);
+            refresh(); // znovu seradi podle casu (i do jineho dne)
+            int pos = -1;
+            for (int i = 0; i < rows.size(); i++) {
+                Object o = rows.get(i);
+                if (o instanceof Entry && ((Entry) o).time == e.time && ((Entry) o).type == e.type) { pos = i; break; }
+            }
+            if (pos >= 0) { final int p2 = pos; list.post(() -> list.setSelection(Math.max(0, p2 - 2))); }
+        });
+        btn.del.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setMessage("Opravdu smazat tento záznam?")
+                .setPositiveButton("Smazat", (d2, w2) -> {
+                    ed.dismiss();
+                    entries.remove(e);
+                    store.save(entries);
+                    refresh();
+                })
+                .setNegativeButton("Zrušit", null)
+                .show());
         ed.show();
     }
 
-    /**
-     * Okno zapisu jde zavrit jen tlacitkem (ne klepnutim vedle ani zpet), aby se nic neuklikalo.
-     * Ulozit je plne barevne, Zrusit obrysove, Smazat cervene.
-     */
-    private void solidButtons(AlertDialog d) {
-        d.setCancelable(false);
-        d.setCanceledOnTouchOutside(false);
-        d.setOnShowListener(x -> {
-            int[] which = {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL};
-            for (int w : which) {
-                Button b = d.getButton(w);
-                if (b == null || b.getVisibility() != View.VISIBLE) continue;
-                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-                g.setCornerRadius(dp(22));
-                int fg;
-                if (w == AlertDialog.BUTTON_POSITIVE) {
-                    g.setColor(look.header);
-                    fg = Look.isLight(look.header) ? 0xFF111111 : 0xFFFFFFFF;
-                } else if (w == AlertDialog.BUTTON_NEGATIVE) {
-                    g.setColor(0x00000000);
-                    g.setStroke(dp(2), look.sub);
-                    fg = look.text;
-                } else {
-                    g.setColor(0x00000000);
-                    g.setStroke(dp(2), 0xFFE53935);
-                    fg = 0xFFEF5350;
-                }
-                b.setBackground(g);
-                b.setTextColor(fg);
-                b.setTextSize(16);
-                b.setAllCaps(false);
-                b.setTypeface(Typeface.DEFAULT_BOLD);
-                b.setMinHeight(dp(48));
-                b.setMinWidth(dp(96));
-                b.setPadding(dp(18), 0, dp(18), 0);
-                ViewGroup.LayoutParams lp = b.getLayoutParams();
-                if (lp instanceof ViewGroup.MarginLayoutParams) ((ViewGroup.MarginLayoutParams) lp).setMargins(dp(6), dp(4), dp(6), dp(8));
-                b.setLayoutParams(lp);
-            }
+    private Runnable kindChanged, timeChanged;
+
+    private void watch(EditText input, Buttons btn) {
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence c, int a, int b, int n) {}
+            public void onTextChanged(CharSequence c, int a, int b, int n) {}
+            public void afterTextChanged(android.text.Editable ed) { btn.dirty(); }
         });
+    }
+
+    /**
+     * Vlastni tlacitka dole v okne zapisu (Smazat vlevo, Zrusit a Ulozit vpravo).
+     * Dokud se nic nezmeni, jsou nenapadna a okno jde zavrit i klepnutim vedle.
+     * Po zmene se Ulozit vyplni barvou, Zrusit dostane ramecek a okno uz jde zavrit jen tlacitkem.
+     */
+    private class Buttons {
+        final AlertDialog d;
+        final TextView save, cancel, del;
+        boolean dirty;
+
+        Buttons(AlertDialog d, LinearLayout box, String delLabel) {
+            this.d = d;
+            LinearLayout row = new LinearLayout(MainActivity.this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(14), 0, dp(14));
+            del = button(delLabel != null ? delLabel : "");
+            del.setTextColor(0xFFEF5350);
+            if (delLabel != null) row.addView(del);
+            View gap = new View(MainActivity.this);
+            row.addView(gap, new LinearLayout.LayoutParams(0, 1, 1f));
+            cancel = button("Zrušit");
+            save = button("Uložit");
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46));
+            lp.setMargins(dp(8), 0, 0, 0);
+            row.addView(cancel, lp);
+            LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46));
+            lp2.setMargins(dp(8), 0, 0, 0);
+            row.addView(save, lp2);
+            box.addView(row);
+            cancel.setOnClickListener(v -> d.dismiss());
+            paint();
+        }
+
+        TextView button(String t) {
+            TextView b = new TextView(MainActivity.this);
+            b.setText(t);
+            b.setTextSize(16);
+            b.setTypeface(Typeface.DEFAULT_BOLD);
+            b.setGravity(Gravity.CENTER);
+            b.setMinWidth(dp(88));
+            b.setPadding(dp(16), 0, dp(16), 0);
+            b.setMinHeight(dp(46));
+            TypedValue tv = new TypedValue();
+            getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
+            b.setForeground(getDrawable(tv.resourceId));
+            return b;
+        }
+
+        void dirty() {
+            if (dirty) return;
+            dirty = true;
+            paint();
+        }
+
+        void paint() {
+            d.setCancelable(!dirty);
+            d.setCanceledOnTouchOutside(!dirty);
+            android.graphics.drawable.GradientDrawable gs = new android.graphics.drawable.GradientDrawable();
+            gs.setCornerRadius(dp(23));
+            android.graphics.drawable.GradientDrawable gc = new android.graphics.drawable.GradientDrawable();
+            gc.setCornerRadius(dp(23));
+            if (dirty) {
+                gs.setColor(look.header);
+                save.setTextColor(Look.isLight(look.header) ? 0xFF111111 : 0xFFFFFFFF);
+                gc.setColor(0x00000000);
+                gc.setStroke(dp(2), look.sub);
+                cancel.setTextColor(look.text);
+            } else {
+                gs.setColor(0x00000000);
+                save.setTextColor(look.header);
+                gc.setColor(0x00000000);
+                cancel.setTextColor(look.sub);
+            }
+            save.setBackground(gs);
+            cancel.setBackground(gc);
+        }
     }
 
     private EditText textField(int type, String text) {
