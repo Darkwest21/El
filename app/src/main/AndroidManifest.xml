@@ -62,6 +62,11 @@
             android:parentActivityName=".MainActivity" />
 
         <activity
+            android:name=".BackupPickActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
             android:name=".MedActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />
