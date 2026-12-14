@@ -365,8 +365,9 @@ public class MainActivity extends Activity {
     private void write(int type, Entry unused) {
         final EditText input = textField(type, "");
         final int[] kind = {type};
-        View content = pad(input);
-        if (type == Entry.MILK) {
+        View content;
+        if (type != Entry.MILK) content = pad(input);
+        else {
             LinearLayout box = new LinearLayout(this);
             box.setOrientation(LinearLayout.VERTICAL);
             box.setPadding(dp(20), dp(8), dp(20), 0);

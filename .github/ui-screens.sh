@@ -37,3 +37,4 @@ echo "radek hodne y=$Y"
 sleep 1; adb exec-out screencap -p > screens/15_smazano_zpet.png
 adb logcat -d -b crash >> screens/crash.txt
 ls -la screens
+if grep -q "FATAL EXCEPTION" screens/crash.txt; then echo "APLIKACE SPADLA"; cat screens/crash.txt | head -40; exit 1; fi
