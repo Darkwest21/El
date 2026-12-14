@@ -50,7 +50,8 @@ adb shell "cat /data/local/tmp/import.txt | run-as cz.darkwest.ellie sh -c 'cat 
 adb shell "run-as cz.darkwest.ellie ls -la files" 
 start --ei look 0 --es screen import; sleep 2; shot 17_import_nahled
 sleep 2; for k in 1 2 3; do adb shell input swipe 540 2000 540 400 500; sleep 1; done; shot 18_import_nahled_dole
-# klepnout na Importovat
+# klepnout na Importovat (az se posouvani zastavi)
+sleep 3
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
 XY=$(python3 -c "
 import re
@@ -59,7 +60,11 @@ m=re.search(r'text=\"Importovat [^\"]*\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d
 print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2) if m else print('')")
 echo "importovat -> $XY"
 [ -n "$XY" ] && adb shell input tap $XY
-sleep 3; shot 19_po_importu
+sleep 3
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
+if grep -q 'text="Importovat ' /tmp/ui.xml; then echo "import znovu"; adb shell input tap $XY; sleep 3; fi
+adb shell dumpsys activity activities | grep -i "mResumedActivity\|topResumed" | head -3
+shot 19_po_importu
 start --ei look 0 --es screen food; shot 20_graf_jidla_po_importu
 start --ei look 0 --es screen temp; shot 21_graf_teploty_po_importu
 tapt "Měsíc"; sleep 1; tapt "Předchozí"; sleep 1; shot 22_teplota_minuly_mesic
