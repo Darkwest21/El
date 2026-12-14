@@ -6,7 +6,7 @@ public final class PatchNotes {
 
     public static final String TEXT =
             "Verze 25\n"
-            + "• Připomínka léku z druhého telefonu přijde po synchronizaci jen jako tichá notifikace (bez zvuku a vibrace), u zápisu je 🔕\n"
+            + "• Připomínka léku z druhého telefonu přijde po synchronizaci jen jako tichá notifikace (bez zvuku a vibrace), u zápisu je 🔔🔇 (vlastní připomínka 🔔🔊)\n"
             + "\n"
             + "Verze 24\n"
             + "• Mazání podržením řádku (swipe zrušen)\n"

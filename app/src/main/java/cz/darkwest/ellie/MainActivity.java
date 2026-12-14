@@ -1085,11 +1085,11 @@ public class MainActivity extends Activity {
                         tt.setPaintFlags(tt.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
                         tt.setTextColor(look.sub);
                     } else if (e.time <= System.currentTimeMillis()) {
-                        tt.setText("❗ " + (Reminders.mine(MainActivity.this, e) ? "" : "🔕 ") + e.text);
+                        tt.setText("❗ " + Reminders.bell(MainActivity.this, e) + " " + e.text);
                         tt.setTextColor(0xFFEF5350);
                         ti.setTextColor(0xFFEF5350);
                     } else {
-                        tt.setText((Reminders.mine(MainActivity.this, e) ? "⏰ " : "🔕 ") + e.text);
+                        tt.setText(Reminders.bell(MainActivity.this, e) + " " + e.text);
                         tt.setTextColor(look.sub);
                     }
                 }

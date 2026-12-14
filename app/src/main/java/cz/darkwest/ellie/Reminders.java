@@ -50,6 +50,11 @@ public class Reminders extends BroadcastReceiver {
         return e.dev.isEmpty() || e.dev.equals(dev(c));
     }
 
+    /** Ikonka u cekajici davky: zvoni / prijde potichu. */
+    static String bell(Context c, Entry e) {
+        return mine(c, e) ? "🔔🔊" : "🔔🔇";
+    }
+
     static void notify(Context c, String text, boolean quiet) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
@@ -65,7 +70,7 @@ public class Reminders extends BroadcastReceiver {
         PendingIntent pi = PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, ch) : new Notification.Builder(c);
         nb.setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle(quiet ? "🔕 Čas na lék (druhý telefon)" : "💊 Čas na lék")
+                .setContentTitle(quiet ? "🔔🔇 Čas na lék (druhý telefon)" : "💊 Čas na lék")
                 .setContentText(text)
                 .setContentIntent(pi)
                 .setAutoCancel(true);
