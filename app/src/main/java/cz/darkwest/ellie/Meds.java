@@ -33,8 +33,10 @@ final class Meds {
         }
         Set<String> keys = new HashSet<>();
         for (Entry e : list) keys.add(e.key());
+        Map<String, Long> gens = gens(list);
         for (Entry l : lasts(list).values()) {
-            long step = l.rep * 60000L, t = slotAfter(l, l.time);
+            long gen = gens.get(l.text);
+            long step = l.rep * 60000L, t = slotAfter(l, Math.max(l.time, gen));
             if (t > now) continue;
             long stop = l.end > 0 ? Math.min(l.end, now) : now;
             if (t > stop) continue;
@@ -48,8 +50,12 @@ final class Meds {
                 x.end = l.end;
                 x.from = l.from;
                 x.pre = l.pre;
+                x.gen = t;
                 if (keys.add(x.key())) { list.add(x); changed = true; }
+                gen = t;
             }
+            for (Entry e : list) // zapamatovat: tyto davky uz vznikly (i kdyz je pak smazes)
+                if (e.type == Entry.MED && e.rep > 0 && e.text.equals(l.text) && e.gen != gen) { e.gen = gen; changed = true; }
         }
         if (changed) Collections.sort(list, (a, b) -> Long.compare(a.time, b.time));
         return changed;
@@ -67,13 +73,24 @@ final class Meds {
     static List<Entry> upcoming(List<Entry> list, long now) {
         List<Entry> out = new ArrayList<>();
         for (Entry l : lasts(list).values()) {
-            long t = slotAfter(l, Math.max(now, l.time));
+            long t = slotAfter(l, Math.max(Math.max(now, l.time), gens(list).get(l.text)));
             if (l.end > 0 && t > l.end) continue;
             Entry x = new Entry(t, Entry.MED, l.text);
             x.plan = 1; x.rep = l.rep; x.dev = l.dev; x.end = l.end; x.from = l.from; x.pre = l.pre;
             out.add(x);
         }
         return out;
+    }
+
+    /** Do kdy uz byly davky kazde serie vytvoreny. */
+    static Map<String, Long> gens(List<Entry> list) {
+        Map<String, Long> g = new HashMap<>();
+        for (Entry e : list) {
+            if (e.type != Entry.MED || e.rep <= 0) continue;
+            Long v = g.get(e.text);
+            g.put(e.text, v == null ? e.gen : Math.max(v, e.gen));
+        }
+        return g;
     }
 
     /** Posledni zapis kazde serie (podle textu). */
