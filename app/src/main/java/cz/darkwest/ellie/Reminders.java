@@ -78,6 +78,9 @@ public class Reminders extends BroadcastReceiver {
 
     static int volume(Context c) { return prefs(c).getInt("n_vol", 80); }
 
+    /** Zvuk upozorneni vypnuty (reproduktor nahore preskrtnuty). */
+    static boolean muted(Context c) { return prefs(c).getBoolean("n_mute", false); }
+
     static boolean vibrate(Context c) { return prefs(c).getBoolean("n_vib", true); }
 
     static boolean repeat(Context c) { return prefs(c).getBoolean("n_rep", true); }
@@ -116,7 +119,7 @@ public class Reminders extends BroadcastReceiver {
 
     /** Ikonka u cekajici davky: zvoni / prijde potichu. */
     static String bell(Context c, Entry e) {
-        return mine(c, e) ? "🔔🔊" : "🔔🔇";
+        return mine(c, e) && !muted(c) ? "🔊" : "🔇";
     }
 
     // ---------- stav upozorneni (kdy se ma ktera davka znovu ozvat) ----------
@@ -161,7 +164,7 @@ public class Reminders extends BroadcastReceiver {
                 if (e.plan != 1) continue;
                 long t = next(o, profile, e, now);
                 if (t == NEVER || t > now + 30000) continue;
-                boolean quiet = !mine(c, e);
+                boolean quiet = !mine(c, e) || muted(c);
                 show(c, profile, many ? (String) p[1] : null, e, quiet);
                 if (!quiet) loud = true;
                 try { o.put(id(profile, e.key()), !quiet && repeat(c) ? now + repeatMin(c) * 60000L : NEVER); } catch (Exception ignored) { }
@@ -252,7 +255,7 @@ public class Reminders extends BroadcastReceiver {
         String when = new java.text.SimpleDateFormat("HH:mm", MainActivity.CS).format(new java.util.Date(e.time));
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, quiet ? CH_QUIET : CH) : new Notification.Builder(c);
         nb.setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle((quiet ? "🔔🔇 " : "💊 ") + (e.time > System.currentTimeMillis() + 60000 ? "Za chvíli lék" : "Čas na lék") + (profileName != null ? " · " + profileName : ""))
+                .setContentTitle((quiet ? "🔇 " : "💊 ") + (e.time > System.currentTimeMillis() + 60000 ? "Za chvíli lék" : "Čas na lék") + (profileName != null ? " · " + profileName : ""))
                 .setContentText(e.text + "  (" + when + ")")
                 .setContentIntent(pi)
                 .setOnlyAlertOnce(false)

@@ -270,6 +270,17 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+        boolean mute = Reminders.muted(this);
+        MenuItem snd = menu.add(0, 4, 0, mute ? "Zapnout zvuk upozornění" : "Vypnout zvuk upozornění");
+        snd.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        TextView sb = new TextView(this);
+        sb.setText(mute ? "🔇" : "🔊");
+        sb.setTextSize(22);
+        sb.setGravity(Gravity.CENTER);
+        sb.setPadding(dp(8), 0, dp(8), 0);
+        sb.setContentDescription(mute ? "Zvuk upozornění vypnutý" : "Zvuk upozornění zapnutý");
+        sb.setOnClickListener(v -> toggleSound());
+        snd.setActionView(sb);
         MenuItem n = menu.add(0, 3, 0, Look.night(this) ? "Denní režim" : "Noční režim");
         n.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         n.setActionView(nightButton());
@@ -286,6 +297,16 @@ public class MainActivity extends Activity {
         if (item.getItemId() == 2) { settings(); return true; }
         if (item.getItemId() == 3) { Look.setNight(this, !Look.night(this)); recreate(); return true; }
         return super.onOptionsItemSelected(item);
+    }
+
+    /** Reproduktor nahore: zapne/vypne zvuk upozorneni, kratce ukaze text. */
+    private void toggleSound() {
+        boolean mute = !Reminders.muted(this);
+        Look.prefs(this).edit().putBoolean("n_mute", mute).apply();
+        android.widget.Toast.makeText(this, mute ? "Zvukové upozornění vypnuto" : "Zvukové upozornění zapnuto",
+                android.widget.Toast.LENGTH_SHORT).show();
+        invalidateOptionsMenu();
+        refresh();
     }
 
     /** Velke tlacitko nocniho rezimu. V noci jasne slunce na zlutem kruhu, aby slo najit i za ostreho svetla. */
