@@ -138,19 +138,24 @@ final class Meds {
             }
     }
 
-    /** Rozdeli "Nazev · 1/2" na nazev a davku: {nazev, zlomek 0/1, cislo}. */
+    /** Rozdeli "Nazev · 1/2" na {nazev, jednotka, hodnota}. Neznama davka = cely text jako nazev. */
     static Object[] split(String text) {
         int i = text.lastIndexOf(" · ");
-        String name = i >= 0 ? text.substring(0, i) : text, d = i >= 0 ? text.substring(i + 3).trim() : "";
+        if (i < 0) return new Object[]{text, KS, 1.0};
+        String name = text.substring(0, i), d = text.substring(i + 3).trim();
         String[] uni = {"½", "⅓", "¼", "⅕", "⅙", "⅛"};
         int[] den = {2, 3, 4, 5, 6, 8};
-        for (int k = 0; k < uni.length; k++) if (d.equals(uni[k])) return new Object[]{name, true, den[k]};
+        for (int k = 0; k < uni.length; k++) if (d.equals(uni[k])) return new Object[]{name, PART, (double) den[k]};
         try {
-            if (d.startsWith("1/")) return new Object[]{name, true, Integer.parseInt(d.substring(2).trim())};
-            String n = d.replace("ks", "").trim();
-            if (!n.isEmpty()) return new Object[]{name, false, Integer.parseInt(n)};
+            if (d.startsWith("1/")) return new Object[]{name, PART, Double.parseDouble(d.substring(2).trim())};
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d+(?:[.,]\\d+)?)\\s*(ks|ml|kap\\w*)$").matcher(d);
+            if (m.find()) {
+                double v = Double.parseDouble(m.group(1).replace(',', '.'));
+                String u = m.group(2);
+                return new Object[]{name, u.equals("ml") ? ML : u.startsWith("kap") ? DROPS : KS, v};
+            }
         } catch (Exception ignored) { }
-        return new Object[]{i >= 0 && !d.isEmpty() ? text : name, false, 1};
+        return new Object[]{text, KS, 1.0};
     }
 
     /** Posledni (nejnovejsi) zapis serie tohoto leku, nebo null. */
@@ -167,13 +172,35 @@ final class Meds {
             if (e.type == Entry.MED && e.rep > 0 && e.text.equals(text)) e.rep = 0;
     }
 
-    /** Text davky: kusy ("1 ks") nebo zlomek ("1/4"). */
-    static String dose(boolean fraction, String number) {
-        String n = number == null ? "" : number.trim().replace(',', '.');
-        if (n.isEmpty()) n = fraction ? "2" : "1";
-        if (n.endsWith(".0")) n = n.substring(0, n.length() - 2);
-        return fraction ? "1/" + n : n.replace('.', ',') + " ks";
+    /** Jednotky davky: kusy, cast (1/N), ml, kapky. */
+    static final int KS = 0, PART = 1, ML = 2, DROPS = 3;
+    static final String[] UNITS = {"ks", "část", "ml", "kapky"};
+
+    /** Text davky: "1 ks", "1/4", "2,5 ml", "3 kapky". */
+    static String dose(int unit, double v) {
+        String n = (v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v)).replace('.', ',');
+        switch (unit) {
+            case PART: return "1/" + (long) Math.max(2, v);
+            case ML: return n + " ml";
+            case DROPS: {
+                long k = (long) v;
+                return k + (k == 1 ? " kapka" : k >= 2 && k <= 4 ? " kapky" : " kapek");
+            }
+            default: return n + " ks";
+        }
     }
+
+    /** Starsi volani: kusy nebo zlomek. */
+    static String dose(boolean fraction, String number) {
+        double v;
+        try { v = Double.parseDouble(number.trim().replace(',', '.')); } catch (Exception e) { v = fraction ? 2 : 1; }
+        return dose(fraction ? PART : KS, v);
+    }
+
+    /** Krok tlacitek − / + a nejmensi hodnota pro jednotku. */
+    static double step(int unit) { return unit == ML ? 0.5 : 1; }
+
+    static double min(int unit) { return unit == PART ? 2 : unit == ML ? 0.5 : 1; }
 
     /** Opakovani v minutach z dnu, hodin a minut. */
     static int minutes(int days, int hours, int mins) {

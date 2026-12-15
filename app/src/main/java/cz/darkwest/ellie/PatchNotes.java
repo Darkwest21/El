@@ -5,7 +5,12 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 35\n"
+            "Verze 36\n"
+            + "• Lék: dávka v ks, části, ml nebo kapkách; − a + nebo klepni na číslo a napiš ho\n"
+            + "• Okno léku je přehlednější: dávka a opakování v samostatných rámečcích\n"
+            + "• Synchronizace krok za krokem: „Ukázat kód tohoto telefonu“ / „Zadat kód z druhého telefonu“\n"
+            + "\n"
+            + "Verze 35\n"
             + "• U každého opakovaného léku zvlášť: 🔊 zvukové upozornění zapnuto / 🔇 vypnuto\n"
             + "• Nastavené: u léku ikonka zvuku (jde přepnout) a vpravo čas dalšího upozornění\n"
             + "\n"
