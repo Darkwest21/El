@@ -31,7 +31,12 @@ start --ei look 0 --es screen medtest; sleep 3; shot 02e_lek_zpetne
 tapt "Zvuk upozornění zapnutý"; sleep 1; shot 02e1_zvuk_vypnut
 sleep 3; tapt "Zvuk upozornění vypnutý"; sleep 1
 start --ei look 0 --es screen med_new; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 1; tapt "Nastavená opakování"; sleep 2
-tapt "💊  Doxyhexal · 1/4"; sleep 2; shot 02e2_uprava_opakovani
+XY=$(adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml > /tmp/ui.xml; python3 -c "
+import re
+x=open('/tmp/ui.xml',encoding='utf-8',errors='ignore').read()
+m=re.search(r'text=\"[^\"]*Doxyhexal[^\"]*\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',x)
+print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2) if m else print('')")
+echo "tap Doxyhexal -> $XY"; [ -n "$XY" ] && adb shell input tap $XY; sleep 2; shot 02e2_uprava_opakovani
 tapt "Ukončit"; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 1; shot 02e3_po_ukonceni
 adb shell cmd statusbar expand-notifications; sleep 2; shot 02f_upozorneni
 adb shell cmd statusbar collapse; sleep 1
