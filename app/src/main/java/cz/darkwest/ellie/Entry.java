@@ -29,6 +29,8 @@ public class Entry {
     public int pre;
     /** Do kdy uz byly davky serie vytvoreny (smazane ani posunute se znovu nevytvori). */
     public long gen;
+    /** Toto upozorneni bez zvuku (🔇). */
+    public boolean quiet;
 
     public Entry(long time, int type, String text) {
         this.time = time;

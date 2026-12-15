@@ -577,6 +577,7 @@ public class MainActivity extends Activity {
             first.rep = every;
             first.end = mr.until;
             first.pre = mr.pre;
+            first.quiet = mr.quiet;
             if (Math.abs(mr.from - t) >= 60000) first.from = mr.from; // opakovani zacina jinde nez davka
             first.dev = Reminders.dev(this);
             first.plan = t < now - 60000 ? 1 : 2; // zpetne zadana = k odfajfkovani, ted = podano
@@ -621,7 +622,7 @@ public class MainActivity extends Activity {
         boolean on;
         int rep = 480, pre;
         long from, until;
-        boolean fromSet;
+        boolean fromSet, quiet;
         EditText d, h, m, ph, pm;
         android.widget.CheckBox box;
 
@@ -715,6 +716,21 @@ public class MainActivity extends Activity {
         pr.addView(mr.ph); pr.addView(unitLabel(" h   "));
         pr.addView(mr.pm); pr.addView(unitLabel(" min"));
         sec.addView(pr);
+
+        // zvuk tohoto upozorneni
+        final TextView snd = chip();
+        snd.setContentDescription("Zvuk tohoto upozornění");
+        final Runnable paintSnd = () -> snd.setText(mr.quiet ? "🔇  Zvukové upozornění vypnuto" : "🔊  Zvukové upozornění zapnuto");
+        paintSnd.run();
+        snd.setOnClickListener(v -> {
+            mr.quiet = !mr.quiet;
+            paintSnd.run();
+            android.widget.Toast.makeText(this, mr.quiet ? "Zvukové upozornění vypnuto" : "Zvukové upozornění zapnuto", android.widget.Toast.LENGTH_SHORT).show();
+            if (kindChanged != null) kindChanged.run();
+        });
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sl.setMargins(0, dp(12), 0, 0);
+        sec.addView(snd, sl);
         box.addView(sec);
 
         final Runnable paint = () -> {
@@ -829,15 +845,67 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    /** Nastavena opakovani: jen nazvy (navrh C); klepnutim uprava. */
+    /** Nastavena opakovani: 💊 🔊/🔇 nazev … cas dalsiho upozorneni; klepnutim uprava. */
     private void repeats() {
-        final List<Entry> act = Meds.active(store.load(), System.currentTimeMillis());
+        final long now = System.currentTimeMillis();
+        final List<Entry> act = Meds.active(store.load(), now);
         if (act.isEmpty()) return;
-        String[] items = new String[act.size()];
-        for (int i = 0; i < act.size(); i++) items[i] = "💊  " + act.get(i).text;
-        new AlertDialog.Builder(this)
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(4), dp(16), dp(4));
+        final AlertDialog[] dlg = new AlertDialog[1];
+        for (final Entry e : act) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(6), dp(12), dp(6), dp(12));
+            android.util.TypedValue tv = new android.util.TypedValue();
+            getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
+            row.setBackgroundResource(tv.resourceId);
+            TextView pill = new TextView(this);
+            pill.setText("💊");
+            pill.setTextSize(20);
+            final TextView snd = new TextView(this);
+            snd.setTextSize(20);
+            snd.setPadding(dp(10), dp(4), dp(10), dp(4));
+            final Runnable paint = () -> {
+                snd.setText(e.quiet ? "🔇" : "🔊");
+                snd.setContentDescription(e.quiet ? "Zvuk vypnutý" : "Zvuk zapnutý");
+            };
+            paint.run();
+            snd.setOnClickListener(v -> {
+                e.quiet = !e.quiet;
+                entries = store.load();
+                Meds.setQuiet(entries, e.text, e.quiet);
+                store.save(entries);
+                refresh();
+                paint.run();
+                android.widget.Toast.makeText(this, e.quiet ? "Zvukové upozornění vypnuto" : "Zvukové upozornění zapnuto", android.widget.Toast.LENGTH_SHORT).show();
+            });
+            TextView name = new TextView(this);
+            name.setText(e.text);
+            name.setTextSize(17);
+            name.setTextColor(look.text);
+            TextView when = new TextView(this);
+            long t = Meds.nextAlert(store.load(), e.text, now);
+            when.setText(t == 0 ? "" : (dayKey(t).equals(dayKey(now)) ? time(t) : new SimpleDateFormat("d. M. HH:mm", CS).format(new Date(t))));
+            when.setTextSize(15);
+            when.setTextColor(look.sub);
+            row.addView(pill);
+            row.addView(snd);
+            row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(when);
+            row.setOnClickListener(v -> { if (dlg[0] != null) dlg[0].dismiss(); editRepeat(e); });
+            box.addView(row);
+        }
+        TextView hint = new TextView(this);
+        hint.setText("Vpravo čas dalšího upozornění. Klepnutím na 🔊/🔇 zapneš nebo vypneš zvuk.");
+        hint.setTextSize(13);
+        hint.setTextColor(look.sub);
+        hint.setPadding(dp(6), dp(8), dp(6), 0);
+        box.addView(hint);
+        dlg[0] = new AlertDialog.Builder(this)
                 .setTitle("Nastavená opakování")
-                .setItems(items, (d, w) -> editRepeat(act.get(w)))
+                .setView(box)
                 .setNegativeButton("Zavřít", null)
                 .show();
     }
@@ -852,6 +920,7 @@ public class MainActivity extends Activity {
         mr.on = true;
         mr.rep = s0.rep;
         mr.pre = s0.pre;
+        mr.quiet = s0.quiet;
         mr.until = s0.end;
         mr.from = s0.from > 0 ? s0.from : Meds.slotAfter(s0, Math.max(s0.time, System.currentTimeMillis()));
         mr.fromSet = true;
@@ -872,7 +941,7 @@ public class MainActivity extends Activity {
                     String nt = (n.isEmpty() ? "Lék" : n) + " · " + Meds.dose(frac[0], String.valueOf(amount[0]));
                     entries = store.load();
                     if (!mr.on) Meds.stop(entries, s0.text);
-                    else Meds.update(entries, s0.text, nt, mr.rep, mr.until, mr.from, mr.pre);
+                    else Meds.update(entries, s0.text, nt, mr.rep, mr.until, mr.from, mr.pre, mr.quiet);
                     Meds.extend(entries, System.currentTimeMillis());
                     store.save(entries);
                     refresh();

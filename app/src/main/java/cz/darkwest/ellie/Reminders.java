@@ -119,7 +119,7 @@ public class Reminders extends BroadcastReceiver {
 
     /** Ikonka u cekajici davky: zvoni / prijde potichu. */
     static String bell(Context c, Entry e) {
-        return mine(c, e) && !muted(c) ? "🔊" : "🔇";
+        return mine(c, e) && !muted(c) && !e.quiet ? "🔊" : "🔇";
     }
 
     // ---------- stav upozorneni (kdy se ma ktera davka znovu ozvat) ----------
@@ -164,7 +164,7 @@ public class Reminders extends BroadcastReceiver {
                 if (e.plan != 1) continue;
                 long t = next(o, profile, e, now);
                 if (t == NEVER || t > now + 30000) continue;
-                boolean quiet = !mine(c, e) || muted(c);
+                boolean quiet = !mine(c, e) || muted(c) || e.quiet;
                 show(c, profile, many ? (String) p[1] : null, e, quiet);
                 if (!quiet) loud = true;
                 try { o.put(id(profile, e.key()), !quiet && repeat(c) ? now + repeatMin(c) * 60000L : NEVER); } catch (Exception ignored) { }
