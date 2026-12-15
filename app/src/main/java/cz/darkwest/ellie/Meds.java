@@ -51,6 +51,7 @@ final class Meds {
                 x.from = l.from;
                 x.pre = l.pre;
                 x.gen = t;
+                x.quiet = l.quiet;
                 if (keys.add(x.key())) { list.add(x); changed = true; }
                 gen = t;
             }
@@ -76,10 +77,21 @@ final class Meds {
             long t = slotAfter(l, Math.max(Math.max(now, l.time), gens(list).get(l.text)));
             if (l.end > 0 && t > l.end) continue;
             Entry x = new Entry(t, Entry.MED, l.text);
-            x.plan = 1; x.rep = l.rep; x.dev = l.dev; x.end = l.end; x.from = l.from; x.pre = l.pre;
+            x.plan = 1; x.rep = l.rep; x.dev = l.dev; x.end = l.end; x.from = l.from; x.pre = l.pre; x.quiet = l.quiet;
             out.add(x);
         }
         return out;
+    }
+
+    /** Zvuk serie zapnout/vypnout. */
+    static void setQuiet(List<Entry> list, String text, boolean quiet) {
+        for (Entry e : list) if (e.type == Entry.MED && e.rep > 0 && e.text.equals(text)) e.quiet = quiet;
+    }
+
+    /** Cas pristiho upozorneni serie (davka minus predem), nebo 0. */
+    static long nextAlert(List<Entry> list, String text, long now) {
+        for (Entry x : upcoming(list, now)) if (x.text.equals(text)) return x.time - x.pre * 60000L;
+        return 0;
     }
 
     /** Do kdy uz byly davky kazde serie vytvoreny. */
@@ -114,7 +126,7 @@ final class Meds {
     }
 
     /** Uprava serie: novy text, interval a konec pro vsechny jeji zapisy. */
-    static void update(List<Entry> list, String text, String newText, int rep, long end, long from, int pre) {
+    static void update(List<Entry> list, String text, String newText, int rep, long end, long from, int pre, boolean quiet) {
         for (Entry e : list)
             if (e.type == Entry.MED && e.rep > 0 && e.text.equals(text)) {
                 e.text = newText;
@@ -122,6 +134,7 @@ final class Meds {
                 e.end = end;
                 e.from = from;
                 e.pre = pre;
+                e.quiet = quiet;
             }
     }
 
