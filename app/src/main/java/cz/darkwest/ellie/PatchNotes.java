@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 33\n"
+            "Verze 34\n"
+            + "• Ukončení opakování léku už nemaže vytvořené záznamy\n"
+            + "\n"
+            + "Verze 33\n"
             + "• Reproduktor nahoře: klepnutím vypneš/zapneš zvuk upozornění (🔊 zapnuto, 🔇 vypnuto)\n"
             + "• U dávek v seznamu jednotně 🔊 = zazvoní, 🔇 = přijde potichu\n"
             + "\n"
