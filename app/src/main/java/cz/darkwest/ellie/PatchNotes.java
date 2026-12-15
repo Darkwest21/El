@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 31\n"
+            "Verze 32\n"
+            + "• Léky: zpětné dávky se vytvoří jen jednou – smazaná nebo posunutá dávka se už znovu neobjeví\n"
+            + "\n"
+            + "Verze 31\n"
             + "• Oprava pádu po klepnutí na lahvičku a další ikonky\n"
             + "\n"
             + "Verze 30\n"
