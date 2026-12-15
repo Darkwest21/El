@@ -28,6 +28,11 @@ start --ei look 0 --es screen med_new; sleep 2; adb shell input keyevent KEYCODE
 tapt "💊  Paralen · 1/4"; sleep 2; shot 02c3_nastavene_uprava
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
 start --ei look 0 --es screen medtest; sleep 3; shot 02e_lek_zpetne
+tapt "Zvuk upozornění zapnutý"; sleep 1; shot 02e1_zvuk_vypnut
+sleep 3; tapt "Zvuk upozornění vypnutý"; sleep 1
+start --ei look 0 --es screen med_new; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 1; tapt "Nastavená opakování"; sleep 2
+tapt "💊  Doxyhexal · 1/4"; sleep 2; shot 02e2_uprava_opakovani
+tapt "Ukončit"; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 1; shot 02e3_po_ukonceni
 adb shell cmd statusbar expand-notifications; sleep 2; shot 02f_upozorneni
 adb shell cmd statusbar collapse; sleep 1
 start --ei look 0; sleep 2; tapt "Další profil"; sleep 2; shot 02g_dalsi_profil

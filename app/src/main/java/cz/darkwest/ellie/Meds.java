@@ -148,18 +148,10 @@ final class Meds {
         return l;
     }
 
-    /** Ukonci opakovani: smaze necekane davky serie a zrusi opakovani u ostatnich. */
+    /** Ukonci opakovani: vytvorene zapisy zustanou, jen uz nevzniknou dalsi. */
     static void stop(List<Entry> list, String text) {
-        List<Entry> out = new ArrayList<>();
-        for (Entry e : list) {
-            if (e.type == Entry.MED && e.rep > 0 && e.text.equals(text)) {
-                if (e.plan == 1) continue;
-                e.rep = 0;
-            }
-            out.add(e);
-        }
-        list.clear();
-        list.addAll(out);
+        for (Entry e : list)
+            if (e.type == Entry.MED && e.rep > 0 && e.text.equals(text)) e.rep = 0;
     }
 
     /** Text davky: kusy ("1 ks") nebo zlomek ("1/4"). */
