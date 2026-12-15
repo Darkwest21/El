@@ -425,7 +425,7 @@ public class SettingsActivity extends Activity {
         final android.widget.EditText snooze = minutes(Reminders.snoozeMin(this), "Odložit o minut");
         box.addView(minutesRow("Tlačítko Odložit o ", snooze, " min"));
 
-        TextView note = label("Každá dávka má vlastní upozornění s tlačítky ✓ Podáno a Odložit. Dávky nastavené na druhém telefonu přijdou vždy potichu (🔔🔇).");
+        TextView note = label("Každá dávka má vlastní upozornění s tlačítky ✓ Podáno a Odložit. Dávky nastavené na druhém telefonu přijdou vždy potichu (🔇). Zvuk všech upozornění vypneš reproduktorem nahoře na hlavní obrazovce.");
         note.setTextSize(13);
         box.addView(note);
 
