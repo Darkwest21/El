@@ -22,8 +22,12 @@ start --ez demo true --ei look 0; shot 01_hlavni_tmavy
 adb logcat -c
 start --ei look 0 --es screen new; shot 02_novy_zaznam
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
-start --ei look 0 --es screen med_new; sleep 1; adb shell input text "Paralen"; tapt "Část"; sleep 1; adb shell input text "4"; tapt "Opakovat a připomenout každých"; adb shell input keyevent KEYCODE_BACK; sleep 1; shot 02b_novy_lek
+start --ei look 0 --es screen med_new; sleep 1; adb shell input text "Paralen"; tapt "Jednotka část"; sleep 1; tapt "Více"; tapt "Více"; sleep 1; tapt "Opakovat a připomenout každých"; adb shell input keyevent KEYCODE_BACK; sleep 1; shot 02b_novy_lek
 tapt "Uložit"; sleep 1; shot 02c_lek_ulozen
+start --ei look 0 --es screen med_new; sleep 1; adb shell input text "Sirup"; adb shell input keyevent KEYCODE_BACK; sleep 1; tapt "Jednotka ml"; sleep 1; tapt "Více"; sleep 1; shot 02b2_lek_ml
+tapt "Jednotka kapky"; sleep 1; shot 02b3_lek_kapky
+tapt "Upravit dávku"; sleep 1; shot 02b4_davka_zadat; adb shell input text "12"; tapt "OK"; sleep 1; shot 02b5_davka_12
+tapt "Uložit"; sleep 1; shot 02b6_kapky_ulozeno
 start --ei look 0 --es screen med_new; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 1; tapt "Nastavená opakování"; sleep 2; shot 02c2_nastavene
 tapt "💊  Paralen · 1/4"; sleep 2; shot 02c3_nastavene_uprava
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
@@ -45,6 +49,12 @@ tapt "Profil"; sleep 2; shot 02d_profily
 adb shell input keyevent KEYCODE_BACK
 sleep 1; tapt "Předchozí profil"; sleep 2
 start --ei look 0 --es screen notif; sleep 3; shot 02h_nastaveni_upozorneni
+start --ei look 0 --es screen settings; sleep 1; tapt 'Synchronizace [^"]*'; sleep 2; shot 02i_sync
+tapt "Ukázat kód tohoto telefonu"; sleep 2; shot 02i2_sync_kod
+tapt "Hotovo"; sleep 2; tapt 'Synchronizace [^"]*'; sleep 2; shot 02i3_sync_sparovano
+tapt "Zrušit spárování"; sleep 1; tapt "Zrušit spárování"; sleep 2
+tapt 'Synchronizace [^"]*'; sleep 2; tapt "Zadat kód z druhého telefonu"; sleep 2; shot 02i4_sync_zadat
+adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
 adb logcat -d -b crash > screens/crash.txt
 start --ei look 0 --es screen edit; shot 03_uprava_zaznamu
 start --ei look 0 --es screen settings; shot 04_nastaveni

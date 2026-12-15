@@ -207,48 +207,125 @@ public class SettingsActivity extends Activity {
 
     /** Sparovani s druhym telefonem a synchronizace pres stejnou Wi-Fi. */
     private void sync() {
-        if (!Sync.paired(this)) {
-            new AlertDialog.Builder(this)
-                    .setTitle("📶 Synchronizace přes Wi-Fi")
-                    .setMessage("Zápisy se budou samy slučovat s druhým telefonem, když budete na stejné Wi-Fi. "
-                            + "Nic nejde přes internet.\n\nSpárování: na jednom telefonu klepni „Zobrazit kód“, "
-                            + "na druhém „Zadat kód“ a opiš ho.")
-                    .setPositiveButton("Zobrazit kód", (d, w) -> {
-                        String code = Sync.newCode();
-                        Sync.pair(this, code);
-                        Sync.get(this).start(null); // at nas druhy telefon najde, zatimco se kod opisuje
-                        new AlertDialog.Builder(this)
-                                .setTitle("Kód pro druhý telefon")
-                                .setMessage("\n" + code + "\n\nNa druhém telefonu: ⚙ → Synchronizace → Zadat kód.")
-                                .setPositiveButton("Hotovo", (d2, w2) -> build())
-                                .setCancelable(false)
-                                .show();
-                    })
-                    .setNeutralButton("Zadat kód", (d, w) -> enterCode())
-                    .setNegativeButton("Zavřít", null)
-                    .show();
-            return;
+        final boolean paired = Sync.paired(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(6), dp(18), dp(6));
+        TextView info = syncText("📶 Oba telefony musí být na stejné Wi-Fi. Nic nejde přes internet.", 14, look.sub);
+        box.addView(info);
+        final AlertDialog[] dlg = new AlertDialog[1];
+        if (!paired) {
+            LinearLayout a = syncCard(box, "Telefon A (tvůj)");
+            a.addView(syncText("1. Klepni a ukáže se kód.", 14, look.text));
+            a.addView(syncButton("Ukázat kód tohoto telefonu", true, v -> {
+                dlg[0].dismiss();
+                String code = Sync.newCode();
+                Sync.pair(this, code);
+                Sync.get(this).start(null); // at nas druhy telefon najde, zatimco se kod opisuje
+                TextView big = syncText(code, 34, look.text);
+                big.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+                big.setGravity(Gravity.CENTER);
+                big.setPadding(0, dp(16), 0, dp(8));
+                big.setContentDescription("Kód " + code);
+                LinearLayout cb = new LinearLayout(this);
+                cb.setOrientation(LinearLayout.VERTICAL);
+                cb.setPadding(dp(18), dp(4), dp(18), 0);
+                cb.addView(big);
+                cb.addView(syncText("Na druhém telefonu otevři ⚙ → Synchronizace → „Zadat kód z druhého telefonu“ a opiš tento kód. "
+                        + "Nech toto okno otevřené, dokud to neopíše.", 14, look.sub));
+                new AlertDialog.Builder(this)
+                        .setTitle("Kód tohoto telefonu")
+                        .setView(cb)
+                        .setPositiveButton("Hotovo", (d2, w2) -> build())
+                        .setCancelable(false)
+                        .show();
+            }));
+            LinearLayout b = syncCard(box, "Telefon B (druhý)");
+            b.addView(syncText("2. Klepni a opiš kód z telefonu A.", 14, look.text));
+            b.addView(syncButton("Zadat kód z druhého telefonu", false, v -> { dlg[0].dismiss(); enterCode(); }));
+            LinearLayout c = syncCard(box, "3. Hotovo");
+            c.addView(syncText("Pak se zápisy synchronizují samy při otevření aplikace.", 14, look.sub));
+        } else {
+            LinearLayout c = syncCard(box, "✓ Spárováno");
+            c.addView(syncText(Sync.status(this), 15, look.text));
+            c.addView(syncText("Synchronizuje se samo při otevření aplikace, když je Ellie otevřená i na druhém telefonu.", 14, look.sub));
+            c.addView(syncButton("Synchronizovat teď", true, v -> {
+                dlg[0].dismiss();
+                Toast.makeText(this, "Hledám druhý telefon…", Toast.LENGTH_SHORT).show();
+                Sync.get(this).syncNow((n, err) -> {
+                    Toast.makeText(getApplicationContext(), err != null ? err
+                            : n == 0 ? "Hotovo, vše už bylo stejné." : "Hotovo, změn: " + n, Toast.LENGTH_LONG).show();
+                    Look.prefs(this).edit().putLong("stamp", System.currentTimeMillis()).commit();
+                    build();
+                });
+            }));
+            TextView un = syncButton("Zrušit spárování", false, v -> new AlertDialog.Builder(this)
+                    .setMessage("Zrušit spárování s druhým telefonem? Zápisy zůstanou.")
+                    .setPositiveButton("Zrušit spárování", (d2, w2) -> { Sync.unpair(this); dlg[0].dismiss(); build(); })
+                    .setNegativeButton("Ne", null)
+                    .show());
+            un.setTextColor(0xFFE05555);
+            c.addView(un);
         }
-        new AlertDialog.Builder(this)
-                .setTitle("📶 Synchronizace přes Wi-Fi")
-                .setMessage("Spárováno (kód " + Sync.code(this) + ").\n\nSynchronizuje se samo po otevření Ellie, "
-                        + "když jsou oba telefony na stejné Wi-Fi a na druhém je Ellie otevřená.\n\nStav: " + Sync.status(this))
-                .setPositiveButton("Synchronizovat teď", (d, w) -> {
-                    Toast.makeText(this, "Hledám druhý telefon…", Toast.LENGTH_SHORT).show();
-                    Sync.get(this).syncNow((n, err) -> {
-                        Toast.makeText(getApplicationContext(), err != null ? err
-                                : n == 0 ? "Hotovo, vše už bylo stejné." : "Hotovo, změn: " + n, Toast.LENGTH_LONG).show();
-                        Look.prefs(this).edit().putLong("stamp", System.currentTimeMillis()).commit();
-                        build();
-                    });
-                })
-                .setNeutralButton("Zrušit spárování", (d, w) -> new AlertDialog.Builder(this)
-                        .setMessage("Zrušit spárování s druhým telefonem? Zápisy zůstanou.")
-                        .setPositiveButton("Zrušit spárování", (d2, w2) -> { Sync.unpair(this); build(); })
-                        .setNegativeButton("Ne", null)
-                        .show())
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        dlg[0] = new AlertDialog.Builder(this)
+                .setTitle("Synchronizace přes Wi-Fi")
+                .setView(sv)
                 .setNegativeButton("Zavřít", null)
                 .show();
+    }
+
+    private LinearLayout syncCard(LinearLayout box, String title) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(14));
+        g.setColor(Look.mix(look.card, look.text, 0.07f));
+        c.setBackground(g);
+        c.setPadding(dp(14), dp(10), dp(14), dp(12));
+        TextView t = syncText(title, 15, look.header);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        c.addView(t);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(10), 0, 0);
+        box.addView(c, lp);
+        return c;
+    }
+
+    private TextView syncText(String text, int size, int color) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setPadding(0, dp(3), 0, dp(3));
+        return t;
+    }
+
+    private TextView syncButton(String text, boolean solid, View.OnClickListener click) {
+        TextView b = new TextView(this);
+        b.setText(text);
+        b.setTextSize(15);
+        b.setGravity(Gravity.CENTER);
+        b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        b.setPadding(dp(12), dp(12), dp(12), dp(12));
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(24));
+        if (solid) {
+            g.setColor(look.header);
+            b.setTextColor(Look.isLight(look.header) ? 0xFF111111 : 0xFFFFFFFF);
+        } else {
+            g.setColor(0);
+            g.setStroke(dp(1), look.header);
+            b.setTextColor(look.text);
+        }
+        b.setBackground(g);
+        b.setContentDescription(text);
+        b.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(8), 0, 0);
+        b.setLayoutParams(lp);
+        return b;
     }
 
     private void enterCode() {
