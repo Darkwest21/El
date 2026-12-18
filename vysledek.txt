@@ -1,0 +1,3 @@
+OK: zapis po aktualizaci zustal
+total 8
+-rwxrwx--- 1 u0_a183 media_rw 44 2026-12-18 19:57 ellie-zaloha.json
