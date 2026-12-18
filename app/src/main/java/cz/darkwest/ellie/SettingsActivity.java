@@ -244,11 +244,11 @@ public class SettingsActivity extends Activity {
             b.addView(syncText("2. Klepni a opiš kód z telefonu A.", 14, look.text));
             b.addView(syncButton("Zadat kód z druhého telefonu", false, v -> { dlg[0].dismiss(); enterCode(); }));
             LinearLayout c = syncCard(box, "3. Hotovo");
-            c.addView(syncText("Pak se zápisy synchronizují samy při otevření aplikace.", 14, look.sub));
+            c.addView(syncText("Pak se zápisy synchronizují samy každý den ve 20:00, když jsou oba telefony na stejné Wi-Fi. Aplikace nemusí být otevřená.", 14, look.sub));
         } else {
             LinearLayout c = syncCard(box, "✓ Spárováno");
             c.addView(syncText(Sync.status(this), 15, look.text));
-            c.addView(syncText("Synchronizuje se samo při otevření aplikace, když je Ellie otevřená i na druhém telefonu.", 14, look.sub));
+            c.addView(syncText("Synchronizuje se samo každý den ve 20:00, když jsou oba telefony na stejné Wi-Fi. Aplikace nemusí být otevřená.\n\n„Synchronizovat teď“ funguje, když je na druhém telefonu Ellie otevřená.", 14, look.sub));
             c.addView(syncButton("Synchronizovat teď", true, v -> {
                 dlg[0].dismiss();
                 Toast.makeText(this, "Hledám druhý telefon…", Toast.LENGTH_SHORT).show();

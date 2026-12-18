@@ -5,7 +5,11 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 36\n"
+            "Verze 37\n"
+            + "• Synchronizace jednou denně ve 20:00 sama, aplikace nemusí být otevřená (oba telefony na stejné Wi-Fi)\n"
+            + "• Při otevření aplikace se už nesynchronizuje pořád, jen tlačítkem „Synchronizovat teď“\n"
+            + "\n"
+            + "Verze 36\n"
             + "• Lék: dávka v ks, části, ml nebo kapkách; − a + nebo klepni na číslo a napiš ho\n"
             + "• Okno léku je přehlednější: dávka a opakování v samostatných rámečcích\n"
             + "• Synchronizace krok za krokem: „Ukázat kód tohoto telefonu“ / „Zadat kód z druhého telefonu“\n"
