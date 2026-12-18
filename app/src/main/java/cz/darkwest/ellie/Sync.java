@@ -127,10 +127,52 @@ public final class Sync {
         } catch (Exception ignored) { }
     }
 
+    /** Jen poslouchat (otevrena aplikace): druhy telefon nas najde, kdyz sam synchronizuje. Nic se nehleda. */
+    public synchronized void listen(Runnable onChanged) {
+        if (onChanged != null) this.onChanged = onChanged;
+        if (key() == null) return;
+        try {
+            if (nsd == null) nsd = (NsdManager) ctx.getSystemService(Context.NSD_SERVICE);
+            if (server == null) startServer();
+            if (reg == null) register();
+        } catch (Exception ignored) { }
+    }
+
+    private boolean untilSuccess;
+
+    /** Denni synchronizace: hledat a cekat na druhy telefon az do timeoutu, chyby spojeni ignorovat. */
+    public synchronized void syncDaily(Listener l, long timeoutMs) {
+        if (key() == null) { l.done(-1, "Telefony nejsou spárované."); return; }
+        pending = l;
+        untilSuccess = true;
+        lastSync.clear();
+        stopDiscovery();
+        start(null);
+        final Listener mine = l;
+        main.postDelayed(() -> {
+            Listener p;
+            synchronized (this) { p = pending == mine ? pending : null; if (p != null) { pending = null; untilSuccess = false; stopDiscovery(); } }
+            if (p != null) p.done(-1, "Druhý telefon jsem nenašel.");
+        }, timeoutMs);
+        // obcas hledat znovu (druhy telefon se mohl probudit pozdeji)
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                synchronized (Sync.this) {
+                    if (pending != mine) return;
+                    lastSync.clear();
+                    stopDiscovery();
+                    discover();
+                }
+                main.postDelayed(this, 40000);
+            }
+        }, 40000);
+    }
+
     /** Synchronizovat hned (tlacitko v nastaveni). */
     public synchronized void syncNow(Listener l) {
         if (key() == null) { l.done(-1, "Telefony nejsou spárované."); return; }
         pending = l;
+        untilSuccess = false;
         lastSync.clear();
         stopDiscovery();
         start(null);
@@ -260,7 +302,11 @@ public final class Sync {
         main.post(() -> {
             if (changes > 0 && onChanged != null) onChanged.run();
             Listener p;
-            synchronized (this) { p = pending; if (changes >= 0 || err != null) pending = null; }
+            synchronized (this) {
+                if (changes < 0 && untilSuccess) return; // denni sync: cekat dal
+                p = pending;
+                if (changes >= 0 || err != null) { pending = null; untilSuccess = false; }
+            }
             if (p != null) p.done(changes, err);
         });
     }

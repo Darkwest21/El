@@ -206,7 +206,8 @@ public class MainActivity extends Activity {
         scheduleMidnight();
         handler.removeCallbacks(tick);
         handler.post(tick);
-        Sync.get(this).start(this::synced); // synchronizace s druhym telefonem na stejne Wi-Fi
+        Sync.get(this).listen(this::synced); // jen poslouchat; synchronizuje se denne ve 20:00 nebo tlacitkem
+        DailySync.schedule(this);
         showSyncSummary();
         if (!updateChecked && !BuildConfig.DEBUG) {
             updateChecked = true;
