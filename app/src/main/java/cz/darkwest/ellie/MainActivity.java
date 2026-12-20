@@ -1517,10 +1517,10 @@ public class MainActivity extends Activity {
             if (!day.equals(lastDay)) {
                 String title = dayTitle(e.time);
                 Double sum = ml.get(day), sol = solid.get(day);
-                // bez jednotek: lahvicka 800 · prikrm 300 · celkem 1,1 l
+                // bez jednotek: lahvicka 800 · prikrm 300 = 1,1 l
                 if (sum != null) title += "   " + Entry.ICONS[0] + " " + formatNum(sum);
                 if (sol != null) title += (sum != null ? " · " : "   ") + Entry.ICONS[Entry.SOLID] + " " + formatNum(sol);
-                if (sum != null && sol != null) title += " · celkem " + liters(sum + sol);
+                if (sum != null && sol != null) title += " = " + liters(sum + sol);
                 rows.add(title);
                 lastDay = day;
             }
