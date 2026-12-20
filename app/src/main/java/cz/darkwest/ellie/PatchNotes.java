@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 39\n"
+            "Verze 40\n"
+            + "• Shrnutí dne kratší: 🍼 800 · 🥣 300 = 1,1 l\n"
+            + "\n"
+            + "Verze 39\n"
             + "• Shrnutí dne bez jednotek: 🍼 800 · 🥣 300 · celkem 1,1 l\n"
             + "\n"
             + "Verze 38\n"
