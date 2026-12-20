@@ -66,7 +66,7 @@ public class TempActivity extends Activity {
         chart = new Chart(this, look);
         chart.onDay = this::showDay;
         root.addView(chart, new LinearLayout.LayoutParams(-1, 0, 1f));
-        root.addView(Graphs.tabs(this, 1, look), 0);
+        Graphs.bar(this, 1, look);
         setContentView(root);
         List<Long> ts = new java.util.ArrayList<>();
         for (Entry e : all) if (e.type == Entry.TEMP) ts.add(e.time);

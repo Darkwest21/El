@@ -3,9 +3,7 @@ package cz.darkwest.ellie;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -23,38 +21,49 @@ final class Graphs {
         c.startActivity(new Intent(c, PAGES[k]));
     }
 
-    /** Prepinac nahore v grafu; zaroven si zapamatuje tento graf. */
-    static View tabs(final Activity a, final int current, Look look) {
+    /** Prepinac v horni liste: ◀ 🍼 Jidlo ▶ uprostred; zaroven si zapamatuje tento graf. */
+    static void bar(final Activity a, final int current, Look look) {
         Look.prefs(a).edit().putInt("graph", current).apply();
+        android.app.ActionBar ab = a.getActionBar();
+        if (ab == null) return;
         float d = a.getResources().getDisplayMetrics().density;
-        LinearLayout row = new LinearLayout(a);
-        row.setPadding((int) (12 * d), (int) (8 * d), (int) (12 * d), (int) (4 * d));
-        for (int i = 0; i < NAMES.length; i++) {
-            final int k = i;
-            TextView t = new TextView(a);
-            t.setText(NAMES[i]);
-            t.setTextSize(15);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(0, (int) (8 * d), 0, (int) (8 * d));
-            t.setContentDescription("Graf " + NAMES[i].substring(NAMES[i].indexOf(' ') + 1));
-            boolean on = i == current;
-            GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(18 * d);
-            g.setColor(on ? look.header : 0);
-            g.setStroke((int) d, on ? look.header : look.sub);
-            t.setBackground(g);
-            t.setTextColor(on ? (Look.isLight(look.header) ? 0xFF111111 : 0xFFFFFFFF) : look.text);
-            if (!on) t.setOnClickListener(v -> {
-                Look.prefs(a).edit().putInt("graph", k).apply();
-                a.startActivity(new Intent(a, PAGES[k]));
-                a.overridePendingTransition(0, 0);
-                a.finish();
-                a.overridePendingTransition(0, 0);
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            lp.setMargins(i == 0 ? 0 : (int) (3 * d), 0, i == NAMES.length - 1 ? 0 : (int) (3 * d), 0);
-            row.addView(t, lp);
-        }
-        return row;
+        Context c = ab.getThemedContext(); // barvy textu podle lisy
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(Gravity.CENTER);
+        row.setPadding(0, 0, (int) (56 * d), 0); // vyvazit sipku zpet vlevo, at je nazev opravdu uprostred
+        TextView prev = arrow(c, "◀", "Předchozí graf", d);
+        TextView title = new TextView(c);
+        title.setText(NAMES[current]);
+        title.setTextSize(20);
+        title.setGravity(Gravity.CENTER);
+        title.setMinWidth((int) (140 * d));
+        TextView next = arrow(c, "▶", "Další graf", d);
+        prev.setOnClickListener(v -> go(a, (current + PAGES.length - 1) % PAGES.length));
+        next.setOnClickListener(v -> go(a, (current + 1) % PAGES.length));
+        row.addView(prev);
+        row.addView(title);
+        row.addView(next);
+        ab.setDisplayShowTitleEnabled(false);
+        ab.setDisplayShowCustomEnabled(true);
+        ab.setCustomView(row, new android.app.ActionBar.LayoutParams(
+                android.app.ActionBar.LayoutParams.MATCH_PARENT, android.app.ActionBar.LayoutParams.MATCH_PARENT));
+    }
+
+    private static TextView arrow(Context a, String t, String desc, float d) {
+        TextView v = new TextView(a);
+        v.setText(t);
+        v.setTextSize(18);
+        v.setGravity(Gravity.CENTER);
+        v.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), (int) (8 * d));
+        v.setContentDescription(desc);
+        return v;
+    }
+
+    private static void go(Activity a, int k) {
+        Look.prefs(a).edit().putInt("graph", k).apply();
+        a.startActivity(new Intent(a, PAGES[k]));
+        a.overridePendingTransition(0, 0);
+        a.finish();
+        a.overridePendingTransition(0, 0);
     }
 }

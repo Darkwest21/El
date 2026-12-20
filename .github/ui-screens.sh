@@ -76,6 +76,12 @@ start --ei look 0 --ez night true; shot 14_nocni_rezim
 start --ei look 0 --ez night true --es screen settings; shot 14b_nastaveni_nocni
 start --ez night false --ez extras false --ei look 0; sleep 2
 start --ei look 0 --es screen food; shot 16_graf_jidla
+tapt "Další graf"; sleep 2; shot 16x_graf_dalsi_teplota
+tapt "Další graf"; sleep 2; shot 16y_graf_dalsi_leky
+tapt "Předchozí graf"; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 1
+start --ei look 0 --es screen settings; sleep 1; tapt "Grafy"; sleep 2; shot 16z_grafy_pamatuje_teplotu
+adb shell input keyevent KEYCODE_BACK; sleep 1
+start --ei look 2 --es screen food; sleep 1; shot 16w_graf_svetly
 tapt "Měsíc"; sleep 1; shot 16b_graf_jidla_mesic
 tapt "Předchozí"; sleep 1; shot 16c_graf_jidla_minuly_mesic
 # import: vzorek poznamek do soukrome slozky aplikace (debug)
