@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 42\n"
+            "Verze 43\n"
+            + "• Graf jídla: průměr Ø je vlevo na ose a nepřekrývá čísla nad sloupci\n"
+            + "\n"
+            + "Verze 42\n"
             + "• Grafy: přepínání šipkami ◀ ▶ přímo v horní liště, víc místa pro graf\n"
             + "\n"
             + "Verze 41\n"
