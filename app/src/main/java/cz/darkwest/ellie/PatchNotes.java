@@ -5,7 +5,11 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 37\n"
+            "Verze 38\n"
+            + "• Synchronizace: záložní hledání druhého telefonu přímo v síti (když router blokuje běžné hledání)\n"
+            + "• V okně synchronizace a v hlášení chyby je vidět poslední chyba synchronizace\n"
+            + "\n"
+            + "Verze 37\n"
             + "• Synchronizace jednou denně ve 20:00 sama, aplikace nemusí být otevřená (oba telefony na stejné Wi-Fi)\n"
             + "• Při otevření aplikace se už nesynchronizuje pořád, jen tlačítkem „Synchronizovat teď“\n"
             + "\n"

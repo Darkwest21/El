@@ -38,6 +38,7 @@ import javax.crypto.spec.SecretKeySpec;
  */
 public final class Sync {
     static final String TYPE = "_ellie._tcp.";
+    static final int PORT = 47321; // pevny port: zalozni hledani, kdyz router blokuje mDNS
     static final String MAGIC = "ELLIE-SYNC-3";
     static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // bez 0/O a 1/I
 
@@ -63,6 +64,7 @@ public final class Sync {
     private boolean resolving;
     private final ArrayDeque<NsdServiceInfo> queue = new ArrayDeque<>();
     private final Map<String, Long> lastSync = new HashMap<>();
+    private int found, scanned;
 
     private Sync(Context c) { ctx = c; }
 
@@ -103,6 +105,64 @@ public final class Sync {
     }
 
     public static String code(Context c) { return prefs(c).getString("code", null); }
+
+    /** Posledni chyba (pro hlaseni chyby a okno synchronizace). */
+    void note(String m) {
+        prefs(ctx).edit().putString("err", new java.text.SimpleDateFormat("d. M. HH:mm", MainActivity.CS)
+                .format(new java.util.Date()) + " " + m).apply();
+    }
+
+    public static String lastError(Context c) { return prefs(c).getString("err", null); }
+
+    private String diag() {
+        InetAddress me = myAddress();
+        return "(mDNS: " + found + ", síť: " + scanned + ", IP " + (me == null ? "?" : me.getHostAddress()) + ")";
+    }
+
+    /** Vlastni IPv4 adresa ve Wi-Fi siti. */
+    static InetAddress myAddress() {
+        try {
+            for (java.net.NetworkInterface ni : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (InetAddress a : java.util.Collections.list(ni.getInetAddresses()))
+                    if (a instanceof java.net.Inet4Address && a.isSiteLocalAddress()) {
+                        if (ni.getName().startsWith("wlan")) return a;
+                    }
+            }
+            for (java.net.NetworkInterface ni : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (InetAddress a : java.util.Collections.list(ni.getInetAddresses()))
+                    if (a instanceof java.net.Inet4Address && a.isSiteLocalAddress()) return a;
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    /** Zalozni hledani: zkusi pevny port na vsech adresach site /24 (kdyz router blokuje mDNS). */
+    private void scan() {
+        synchronized (this) { if (pending == null) return; }
+        final InetAddress me = myAddress();
+        if (me == null) return;
+        new Thread(() -> {
+            byte[] b = me.getAddress();
+            java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(48);
+            for (int i = 1; i < 255; i++) {
+                if (i == (b[3] & 0xff)) continue;
+                final byte[] t = b.clone();
+                t[3] = (byte) i;
+                ex.execute(() -> {
+                    try (Socket s = new Socket()) {
+                        InetAddress a = InetAddress.getByAddress(t);
+                        s.connect(new InetSocketAddress(a, PORT), 600);
+                        s.close();
+                        synchronized (Sync.this) { scanned++; if (pending == null) return; }
+                        connect("ip-" + a.getHostAddress(), a, PORT);
+                    } catch (Exception ignored) { }
+                });
+            }
+            ex.shutdown();
+        }, "ellie-sync-scan").start();
+    }
 
     public static String status(Context c) {
         long t = prefs(c).getLong("last", 0);
@@ -145,6 +205,7 @@ public final class Sync {
         if (key() == null) { l.done(-1, "Telefony nejsou spárované."); return; }
         pending = l;
         untilSuccess = true;
+        found = 0; scanned = 0;
         lastSync.clear();
         stopDiscovery();
         start(null);
@@ -152,8 +213,9 @@ public final class Sync {
         main.postDelayed(() -> {
             Listener p;
             synchronized (this) { p = pending == mine ? pending : null; if (p != null) { pending = null; untilSuccess = false; stopDiscovery(); } }
-            if (p != null) p.done(-1, "Druhý telefon jsem nenašel.");
+            if (p != null) { note("Denní synchronizace: druhý telefon nenalezen. " + diag()); p.done(-1, "Druhý telefon jsem nenašel."); }
         }, timeoutMs);
+        main.postDelayed(this::scan, 3000);
         // obcas hledat znovu (druhy telefon se mohl probudit pozdeji)
         main.postDelayed(new Runnable() {
             @Override public void run() {
@@ -163,6 +225,7 @@ public final class Sync {
                     stopDiscovery();
                     discover();
                 }
+                scan();
                 main.postDelayed(this, 40000);
             }
         }, 40000);
@@ -173,14 +236,20 @@ public final class Sync {
         if (key() == null) { l.done(-1, "Telefony nejsou spárované."); return; }
         pending = l;
         untilSuccess = false;
+        found = 0; scanned = 0;
         lastSync.clear();
         stopDiscovery();
         start(null);
         main.postDelayed(() -> {
             Listener p;
             synchronized (this) { p = pending; pending = null; }
-            if (p != null) p.done(-1, "Druhý telefon jsem nenašel. Je na stejné Wi-Fi a má otevřenou Ellie?");
-        }, 15000);
+            if (p != null) {
+                String m = "Druhý telefon jsem nenašel. Je na stejné Wi-Fi a má otevřenou Ellie? " + diag();
+                note(m);
+                p.done(-1, m);
+            }
+        }, 20000);
+        main.postDelayed(this::scan, 3000);
     }
 
     /** Pri odchodu z aplikace prestat hledat (server bezi dal, dokud system aplikaci nezastavi). */
@@ -197,7 +266,13 @@ public final class Sync {
     // ---------- sit ----------
 
     private void startServer() throws IOException {
-        server = new ServerSocket(0);
+        try {
+            server = new ServerSocket();
+            server.setReuseAddress(true);
+            server.bind(new InetSocketAddress(PORT));
+        } catch (IOException e) {
+            server = new ServerSocket(0);
+        }
         final ServerSocket s = server;
         new Thread(() -> {
             while (!s.isClosed()) {
@@ -241,6 +316,7 @@ public final class Sync {
             public void onServiceFound(NsdServiceInfo i) {
                 String n = i.getServiceName();
                 if (n == null || !n.startsWith("Ellie-") || n.equals(myName)) return;
+                found++;
                 synchronized (Sync.this) { queue.add(i); }
                 resolveNext();
             }
@@ -291,8 +367,9 @@ public final class Sync {
             } catch (SecurityException e) {
                 err = "Druhý telefon má jiný kód. Spáruj je znovu.";
             } catch (Exception e) {
-                err = "Spojení se nepovedlo.";
+                err = "Spojení se nepovedlo (" + e.getClass().getSimpleName() + ").";
             }
+            if (err != null) note(err + " [" + host.getHostAddress() + ":" + port + "]");
             finish(changes, err);
         }, "ellie-sync-client").start();
     }

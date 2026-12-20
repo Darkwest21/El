@@ -248,6 +248,8 @@ public class SettingsActivity extends Activity {
         } else {
             LinearLayout c = syncCard(box, "✓ Spárováno");
             c.addView(syncText(Sync.status(this), 15, look.text));
+            String le = Sync.lastError(this);
+            if (le != null) c.addView(syncText("Poslední chyba: " + le, 13, 0xFFE07070));
             c.addView(syncText("Synchronizuje se samo každý den ve 20:00, když jsou oba telefony na stejné Wi-Fi. Aplikace nemusí být otevřená.\n\n„Synchronizovat teď“ funguje, když je na druhém telefonu Ellie otevřená.", 14, look.sub));
             c.addView(syncButton("Synchronizovat teď", true, v -> {
                 dlg[0].dismiss();
