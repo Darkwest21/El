@@ -71,6 +71,7 @@ public class FoodActivity extends Activity {
 
         chart = new Chart(this);
         root.addView(chart, new LinearLayout.LayoutParams(-1, 0, 1f));
+        root.addView(Graphs.tabs(this, 0, look), 0);
         setContentView(root);
         List<Long> ts = new java.util.ArrayList<>();
         for (Entry e : all) if (e.isFeeding()) ts.add(e.time);

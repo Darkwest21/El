@@ -5,7 +5,11 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 40\n"
+            "Verze 41\n"
+            + "• V ⚙ jedna ikonka 📊 Grafy: nahoře přepínáš Jídlo / Teplota / Léky\n"
+            + "• Grafy si pamatují, kde jsi byl naposledy\n"
+            + "\n"
+            + "Verze 40\n"
             + "• Shrnutí dne kratší: 🍼 800 · 🥣 300 = 1,1 l\n"
             + "\n"
             + "Verze 39\n"

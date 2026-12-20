@@ -68,9 +68,7 @@ public class SettingsActivity extends Activity {
         LinearLayout chips = new LinearLayout(this);
         chips.setOrientation(LinearLayout.HORIZONTAL);
         chips.setPadding(dp(12), 0, dp(12), dp(12));
-        chip(chips, "🍼", "Graf jídla", false, v -> startActivity(new Intent(this, FoodActivity.class)));
-        chip(chips, "🌡️", "Teplota", false, v -> startActivity(new Intent(this, TempActivity.class)));
-        chip(chips, Entry.ICONS[Entry.MED], "Léky", false, v -> startActivity(new Intent(this, MedActivity.class)));
+        chip(chips, "📊", "Grafy", false, v -> Graphs.open(this));
         boolean night = Look.night(this);
         chip(chips, night ? "☀️" : "🌙", night ? "Denní" : "Noční", night, v -> {
             Look.setNight(this, !Look.night(this));
