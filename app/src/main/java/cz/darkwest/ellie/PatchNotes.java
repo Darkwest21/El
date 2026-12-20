@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 41\n"
+            "Verze 42\n"
+            + "• Grafy: přepínání šipkami ◀ ▶ přímo v horní liště, víc místa pro graf\n"
+            + "\n"
+            + "Verze 41\n"
             + "• V ⚙ jedna ikonka 📊 Grafy: nahoře přepínáš Jídlo / Teplota / Léky\n"
             + "• Grafy si pamatují, kde jsi byl naposledy\n"
             + "\n"
