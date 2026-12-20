@@ -20,6 +20,9 @@ public final class BugReport {
           .append(" (").append(Build.DEVICE).append(")\n");
         sb.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
         sb.append("Počet záznamů: ").append(new Store(c).load().size()).append('\n');
+        sb.append("Synchronizace: ").append(Sync.status(c)).append('\n');
+        String se = Sync.lastError(c);
+        if (se != null) sb.append("Chyba synchronizace: ").append(se).append('\n');
         sb.append("Čas hlášení: ").append(f.format(new Date())).append('\n');
         String crash = c.getSharedPreferences("crash", Context.MODE_PRIVATE).getString("last", null);
         if (crash != null) {
