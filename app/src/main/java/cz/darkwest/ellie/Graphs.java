@@ -59,11 +59,11 @@ final class Graphs {
         return v;
     }
 
-    private static void go(Activity a, int k) {
+    private static void go(final Activity a, int k) {
         Look.prefs(a).edit().putInt("graph", k).apply();
-        a.startActivity(new Intent(a, PAGES[k]));
-        a.overridePendingTransition(0, 0);
-        a.finish();
-        a.overridePendingTransition(0, 0);
+        Intent i = new Intent(a, PAGES[k]).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        a.startActivity(i);
+        // puvodni graf zavrit az po spusteni noveho (jinak se nekdy vratil na hlavni obrazovku)
+        a.getWindow().getDecorView().postDelayed(() -> { a.finish(); a.overridePendingTransition(0, 0); }, 400);
     }
 }
