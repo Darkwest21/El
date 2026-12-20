@@ -1517,11 +1517,10 @@ public class MainActivity extends Activity {
             if (!day.equals(lastDay)) {
                 String title = dayTitle(e.time);
                 Double sum = ml.get(day), sol = solid.get(day);
-                if (sum != null) title += "   " + Entry.ICONS[0] + " " + formatMl(sum);
-                if (sol != null) {
-                    String u = solidUnit.get(day);
-                    title += (sum != null ? " · " : "   ") + Entry.ICONS[Entry.SOLID] + " " + formatNum(sol) + (u != null ? "\u00A0" + u : "");
-                }
+                // bez jednotek: lahvicka 800 · prikrm 300 · celkem 1,1 l
+                if (sum != null) title += "   " + Entry.ICONS[0] + " " + formatNum(sum);
+                if (sol != null) title += (sum != null ? " · " : "   ") + Entry.ICONS[Entry.SOLID] + " " + formatNum(sol);
+                if (sum != null && sol != null) title += " · celkem " + liters(sum + sol);
                 rows.add(title);
                 lastDay = day;
             }
@@ -1543,6 +1542,14 @@ public class MainActivity extends Activity {
 
     static String formatMl(double v) {
         return formatNum(v) + "\u00A0ml";
+    }
+
+    /** 1100 -> "1,1 l", 950 -> "0,95 l". */
+    static String liters(double v) {
+        String t = String.format(CS, "%.2f", v / 1000.0);
+        while (t.endsWith("0")) t = t.substring(0, t.length() - 1);
+        if (t.endsWith(",") || t.endsWith(".")) t = t.substring(0, t.length() - 1);
+        return t + "\u00A0l";
     }
 
     static String formatNum(double v) {
