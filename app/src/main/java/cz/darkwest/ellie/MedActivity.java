@@ -53,6 +53,7 @@ public class MedActivity extends Activity {
         root.addView(summary);
         chart = new Chart(this);
         root.addView(chart, new LinearLayout.LayoutParams(-1, 0, 1f));
+        root.addView(Graphs.tabs(this, 2, look), 0);
         setContentView(root);
         List<Long> ts = new java.util.ArrayList<>();
         for (Entry e : all) if (e.type == Entry.MED && e.plan != 1) ts.add(e.time);
