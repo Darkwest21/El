@@ -278,11 +278,14 @@ public class FoodActivity extends Activity {
                 path.moveTo(left, y); path.lineTo(right, y);
                 c.drawPath(path, avgP);
                 String t = "Ø " + Math.round(avg);
+                // popisek vlevo na ose (neprekryva cisla nad sloupci)
                 Paint at = new Paint(value); at.setTextAlign(Paint.Align.RIGHT);
+                float room = left - 4 * d;
+                while (at.measureText(t) > room && at.getTextSize() > 6 * d) at.setTextSize(at.getTextSize() - d);
                 float tw = at.measureText(t);
                 Paint bgp = new Paint(Paint.ANTI_ALIAS_FLAG); bgp.setColor(look.bg);
-                c.drawRoundRect(new RectF(right - tw - 8 * d, y - 9 * d, right, y + 9 * d), 6 * d, 6 * d, bgp);
-                c.drawText(t, right - 4 * d, y + 4 * d, at);
+                c.drawRoundRect(new RectF(left - tw - 6 * d, y - 9 * d, left, y + 9 * d), 6 * d, 6 * d, bgp);
+                c.drawText(t, left - 3 * d, y + 4 * d, at);
             }
         }
     }
