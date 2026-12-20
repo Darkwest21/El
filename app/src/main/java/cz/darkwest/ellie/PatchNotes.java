@@ -5,7 +5,10 @@ public final class PatchNotes {
     private PatchNotes() {}
 
     public static final String TEXT =
-            "Verze 38\n"
+            "Verze 39\n"
+            + "• Shrnutí dne bez jednotek: 🍼 800 · 🥣 300 · celkem 1,1 l\n"
+            + "\n"
+            + "Verze 38\n"
             + "• Synchronizace: záložní hledání druhého telefonu přímo v síti (když router blokuje běžné hledání)\n"
             + "• V okně synchronizace a v hlášení chyby je vidět poslední chyba synchronizace\n"
             + "\n"
