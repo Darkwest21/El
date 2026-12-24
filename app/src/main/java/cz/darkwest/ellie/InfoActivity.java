@@ -34,7 +34,7 @@ public class InfoActivity extends Activity {
         box.addView(title);
 
         TextView ver = new TextView(this);
-        ver.setText("Verze " + BuildConfig.VERSION_NAME + " (sestavení " + BuildConfig.VERSION_CODE + ")");
+        ver.setText("Verze " + BuildConfig.VERSION_NAME);
         ver.setTextSize(17);
         ver.setTextColor(look.sub);
         ver.setPadding(0, dp(4), 0, dp(16));

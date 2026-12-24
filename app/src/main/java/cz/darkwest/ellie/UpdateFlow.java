@@ -38,7 +38,7 @@ public final class UpdateFlow {
     static void offer(Activity a, Updater.Release r) {
         if (a.isFinishing()) return;
         new AlertDialog.Builder(a)
-                .setTitle("Nová verze 1.0." + r.version)
+                .setTitle("Nová verze " + r.version)
                 .setMessage("Máš verzi " + BuildConfig.VERSION_NAME + ". Aktualizovat teď? Záznamy zůstanou.")
                 .setPositiveButton("Aktualizovat", (d, w) -> backupFirst(a, r))
                 .setNegativeButton("Později", null)

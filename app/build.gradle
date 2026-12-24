@@ -14,7 +14,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode buildNumber
-        versionName "1.0.${buildNumber}"
+        versionName "${buildNumber}"
     }
 
     // Podpisovy klic NENI v repozitari. Bere se z GitHub secrets (KEYSTORE_B64, KEYSTORE_PASS, KEY_ALIAS),

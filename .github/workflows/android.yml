@@ -51,7 +51,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
-          name: Ellie 1.0.${{ github.run_number }}
+          name: Ellie ${{ github.run_number }}
           body: Stáhni ellie.apk a nainstaluj v telefonu. Další verze už si Ellie stáhne sama.
           files: ellie.apk
           make_latest: true

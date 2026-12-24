@@ -24,4 +24,4 @@ Jednoduchá Android aplikace (primárně Samsung Galaxy) pro zapisování:
 
 ## Vývoj
 - Java, bez knihoven navíc (jen Android). Sestavuje GitHub Actions (`.github/workflows/android.yml`).
-- Číslo verze = číslo běhu GitHub Actions (1.0.N).
+- Číslo verze = jedno celé číslo všude (appka, GitHub, Android), bere se z čísla běhu GitHub Actions. Nikdy 1.0.N.

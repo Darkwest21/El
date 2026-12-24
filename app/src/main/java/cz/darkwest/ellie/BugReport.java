@@ -15,7 +15,7 @@ public final class BugReport {
         SimpleDateFormat f = new SimpleDateFormat("d. M. yyyy HH:mm", new Locale("cs"));
         StringBuilder sb = new StringBuilder();
         sb.append("Ellie – hlášení chyby\n");
-        sb.append("Verze: ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(")\n");
+        sb.append("Verze: ").append(BuildConfig.VERSION_NAME).append("\n");
         sb.append("Zařízení: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
           .append(" (").append(Build.DEVICE).append(")\n");
         sb.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
